@@ -234,6 +234,8 @@ def upgrade_starter(root: Path, old: dict) -> dict:
 def request_voice(root: Path, script_path: Path, style_path: Path) -> dict:
     with job_lock(root):
         state = load_state(root)
+        from .sourcing import verify_published
+        verify_published(root, state)
         script = text_input(script_path)
         if state["mode"] == "production" and script != production_script(root, state):
             raise JobError("Voice script differs from the prepared script; use the prepared beat text.")
@@ -254,6 +256,8 @@ def request_voice(root: Path, script_path: Path, style_path: Path) -> dict:
 def import_voice(root: Path, source: Path, expected_request_id: str | None = None) -> dict:
     with job_lock(root):
         state = load_state(root)
+        from .sourcing import verify_published
+        verify_published(root, state)
         request_id = state["request_id"]
         if request_id is None:
             raise JobError("Create a voice request first")

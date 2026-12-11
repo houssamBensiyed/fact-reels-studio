@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 import shutil
 import sys
-from .jobs import JobError, job_dir, load_state, new_job, next_gate
+from .jobs import JobError, job_dir, job_lock, load_state, new_job, next_gate
 from .media import media_capabilities, probe_media, render_media
+from .sourcing import import_input, sourcing_limits, validate_input, verify_published
 from .voice import import_voice, read_request, request_voice
 
 def parser() -> argparse.ArgumentParser:
@@ -27,6 +28,20 @@ def parser() -> argparse.ArgumentParser:
     imp.add_argument("job_id")
     imp.add_argument("audio", type=Path)
     imp.add_argument("--request-id", help="Active request fingerprint (required in production)")
+    for command, help_text in (
+        ("research", "Import reviewed research into a production job"),
+        ("discover-footage", "Record footage candidates without acquiring files"),
+        ("import-footage", "Import authorized local footage into a production job"),
+        ("validate-research", "Validate a research manifest offline"),
+        ("validate-footage", "Validate candidate metadata or a local footage manifest offline"),
+    ):
+        sub = cmds.add_parser(command, help=help_text)
+        if not command.startswith("validate-"):
+            sub.add_argument("job_id")
+        sub.add_argument("manifest", type=Path)
+        sub.add_argument("--config", type=Path, help="Production JSON with sourcing limits")
+        if command == "validate-footage":
+            sub.add_argument("--job-root", type=Path, help="Base for paths in an installed footage manifest")
     probe = cmds.add_parser("probe-media", help="Inspect a local clip with FFprobe")
     probe.add_argument("clip", type=Path)
     render = cmds.add_parser("render-media", help="Render a development preview or final-profile test")
@@ -56,22 +71,34 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "new":
             root = new_job(args.workspace, args.job_id, mode="production" if args.production else "demo")
             result = load_state(root)
+        elif args.command in ("validate-research", "validate-footage"):
+            result = validate_input(args.command.removeprefix("validate-"), args.manifest,
+                                    sourcing_limits(args.config), job_root=getattr(args, "job_root", None))
         else:
             root = job_dir(args.workspace, args.job_id)
             if args.command in ("status", "resume"):
-                result = load_state(root)
+                with job_lock(root):
+                    result = load_state(root)
+                    verify_published(root, result)
                 result["next_gate"] = next_gate(result)
                 if args.command == "resume" and result["next_gate"] == "import_voice":
                     result["request"] = read_request(root, result["request_id"])
                     result["action"] = "Record the script with the supplied style, then import audio with --request-id."
                 elif args.command == "resume" and result["next_gate"] == "request_voice":
                     result["action"] = "Run request-voice with --script and --style."
+                elif args.command == "resume" and result["next_gate"] == "research":
+                    result["action"] = "Run research with a reviewed research manifest."
+                elif args.command == "resume" and result["next_gate"] == "footage":
+                    result["action"] = "Record candidates with discover-footage, then use import-footage with authorized local files."
                 elif args.command == "resume" and result["next_gate"]:
                     result["action"] = "This gate requires a later development phase."
             elif args.command == "request-voice":
                 result = request_voice(root, args.script, args.style)
-            else:
+            elif args.command == "import-voice":
                 result = import_voice(root, args.audio, args.request_id)
+            else:
+                kind = {"research": "research", "discover-footage": "discovery", "import-footage": "footage"}[args.command]
+                result = import_input(root, kind, args.manifest, sourcing_limits(args.config))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (JobError, OSError, UnicodeError) as exc:

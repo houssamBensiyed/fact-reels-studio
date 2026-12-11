@@ -130,8 +130,12 @@ def atomic_bytes(path: Path, data: bytes) -> None:
         Path(temp).unlink(missing_ok=True)
 
 
+def json_bytes(payload: dict) -> bytes:
+    return (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
 def atomic_json(path: Path, payload: dict) -> None:
-    atomic_bytes(path, (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    atomic_bytes(path, json_bytes(payload))
 
 
 def unique_keys(pairs: list) -> dict:

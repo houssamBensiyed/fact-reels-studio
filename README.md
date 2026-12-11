@@ -19,7 +19,7 @@ python -m reelstudio import-voice demo01 /path/to/voiceover.wav --request-id REQ
 python -m reelstudio status demo01
 ```
 
-The example script is for a demo job. `new JOB --production` starts at the research gate, and production voice imports require the active request ID. The commands needed to prepare production artifacts arrive in later phases.
+The example script is for a demo job. `new JOB --production` starts at the research gate, and production voice imports require the active request ID.
 
 `resume` prints the next gate, any recorded blocker, and the exact manual handoff when a job awaits voice. `workspace/` contains ignored private job files. The first recording for a request uses `voiceover.wav`. Replacements preserve previous recordings, and `state.json` identifies the active one. If the process stops during a write, retry the same command.
 
@@ -42,6 +42,23 @@ python -m reelstudio render-media "$demo_dir/synthetic-clip.mp4" "$demo_dir/synt
 For a local clip you have permission to use, supply its path and pass `--authorized-clip`. The render crops to 9:16, trims to the narration, and mutes source audio. The default preview is 540×960. The final-test profile is 1080×1920. Both use H.264/AAC, yuv420p and 30 fps, and both are development renders. A matching render manifest lets a repeated command reuse the verified output.
 
 Caption JSON uses `schema_version: 1` and a `cues` array. Each cue has integer `start_ms` and `end_ms` relative to the WAV, and `text` with 2–5 words. Supply a newline for an explicit second line or let the renderer wrap a long group. Optional `emphasis` entries have their own `start_ms` and `end_ms` inside the cue and zero-based `word_start` and exclusive `word_end`. ASS timestamps round up to the next centisecond, and each cue and emphasis must cover at least one 30 fps frame. Review the preview with your own cue text to check placement and readability. The generated fixture shows the complete format.
+
+## Research and licensed footage
+
+Use supported search tools or reviewed evidence supplied with the job. Keep the search log and exact evidence URLs in the research manifest. Save candidate records before acquiring clips, and include rejection reasons. The JSON fields and supported rights policies are in [the artifact contracts](docs/CONTRACTS.md).
+
+```sh
+python -m reelstudio new JOB --production
+python -m reelstudio validate-research /path/to/research.json
+python -m reelstudio research JOB /path/to/research.json
+python -m reelstudio discover-footage JOB /path/to/candidates.json
+# Supply an authorized local clip and add its SHA-256 and reviewed rights to the manifest.
+python -m reelstudio validate-footage /path/to/footage.json
+python -m reelstudio import-footage JOB /path/to/footage.json
+python -m reelstudio resume JOB
+```
+
+All five sourcing commands take an optional `--config config/production.example.json`. Use the same production configuration throughout a job. A missing or inaccessible license can be addressed with a documented grant from the rights holder or a replacement clip. The CLI checks the provenance, license fields and local bytes offline. Source and rights review remains the responsibility of the operator submitting the manifest.
 
 ## GitHub setup
 

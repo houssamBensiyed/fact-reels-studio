@@ -8,7 +8,7 @@ This file is the source of truth for phase handoff. Update only with observed ev
 | 00 Bootstrap | Passed | 8/8 offline tests, 8 TOML files parsed, and one native `test_worker` smoke in the active client. Docker daemon access and standalone CLI loading remain unverified. |
 | 01 Foundation | Passed | 14/14 focused tests and 22/22 full-suite tests passed. Separate CLI processes completed manual handoff with fixture audio. FFmpeg normalization, missing FFmpeg, concurrent access and restart after interrupted writes were verified. |
 | 02 Media vertical slice | Passed | 10/10 focused tests and 32/32 full-suite tests passed. Real local FFmpeg rendered both synthetic profiles. FFprobe, decoded audio and visual Arabic review passed. |
-| 03 Facts and sourcing | Pending | |
+| 03 Facts and sourcing | Passed | 14/14 focused and 46/46 full-suite tests passed. A live Old Faithful claim and footage candidate were verified at source level and recorded. The demo remains at the authorized footage import gate. |
 | 04 Footage intelligence | Pending | |
 | 05 Script and scene planning | Pending | |
 | 06 Alignment and final editing | Pending | |
@@ -78,6 +78,33 @@ Native delegation used the `media` role (configured GPT-6.2 Sol / medium) for th
 All media was generated in temporary directories. The audio was a fixture tone, and captions used supplied timings. Actual speech alignment, rights-verified production footage and production output remain future gates. The visual gate passed for the inspected Arabic fixtures. No blocker remains for Phase 02.
 
 **Next prompt** `prompts/dev/03-facts-sourcing.txt`.
+
+## Phase 03 handoff, 2026-12-11
+
+Phase 03 passed on `main` in the working tree. The phase added `reelstudio/sourcing.py` and `tests/test_sourcing.py`. It updated `reelstudio/__main__.py`, `reelstudio/jobs.py`, `reelstudio/voice.py`, `.gitignore`, `README.md`, `docs/CONTRACTS.md` and this handoff.
+
+The CLI validates and imports reviewed research and local footage, and records discovery independently of acquisition. It enforces production limits on manifest entries, checks claim links and review status, requires clip-specific rights evidence and explicit audio treatment, and validates the local hash before probing a staged video. The CLI works offline. Operators supply source judgments and the complete query log. Manifest snapshots keep the previous accepted data available after an interrupted replacement. The acquisition providers use authorized local files and require no credentials or service.
+
+| Command or check | Observed result |
+|---|---|
+| `python -m unittest discover -s tests -p test_sourcing.py -v` | 14/14 passed. Covers valid research and media fixtures, missing or contradicted evidence, invalid IDs, query and clip limits, unknown or unsuitable rights, private permission evidence, recorded rejection, checksums, audio and path constraints, fixture exclusion and interrupted publication. |
+| `python -m unittest discover -s tests -v` | 46/46 passed with no skips. One sourcing test exercised real FFprobe on an FFmpeg-generated fixture. The acceptance evidence for production footage was evaluated separately from synthetic and mocked tests. Media rendering code stayed outside this phase. |
+| `python -m reelstudio --help` | Exit 0. The CLI listed `research`, `discover-footage`, `import-footage`, `validate-research` and `validate-footage`. |
+| `python -m reelstudio new phase03-old-faithful --production` | Created an ignored local job in the `draft` state. |
+| `python -m reelstudio validate-research workspace/jobs/phase03-old-faithful/inputs/research.json --config config/production.example.json` and `python -m reelstudio research phase03-old-faithful workspace/jobs/phase03-old-faithful/inputs/research.json --config config/production.example.json` | Both exited 0. One claim, seven logged queries across English, Arabic and Spanish, and three source records. The import advanced the job to `researched`. |
+| `python -m reelstudio validate-footage workspace/jobs/phase03-old-faithful/inputs/candidates.json --config config/production.example.json` and `python -m reelstudio discover-footage phase03-old-faithful workspace/jobs/phase03-old-faithful/inputs/candidates.json --config config/production.example.json` | Both exited 0. Two candidate records, one rejected with a reason and zero acquired assets. |
+| `python -m reelstudio resume phase03-old-faithful` | Exit 0. The accepted research digest matched, and the next gate was `footage`. |
+| `git diff --check`, `git ls-files --cached --others --exclude-standard` and `git check-ignore workspace/jobs/phase03-old-faithful/research.json workspace/jobs/phase03-old-faithful/footage/candidates.json sample.MP4 sample.M4V sample.MOV sample.MKV sample.WEBM` | Diff check passed. The file inventory showed no media or private job artifacts eligible for Git. All seven ignore probes matched. |
+
+The live claim is that longer Old Faithful eruptions generally precede longer waits. It describes an observed tendency, with variable timing for individual eruptions. Yellowstone National Park documents the relationship used in forecasts. The 2026 observatory article gives examples with margins of error, and Azzalini and Bowman's original analysis independently describes the pattern in historical measurements. The local manifest records exact URLs, known dates, source-specific paraphrases and the access date of 2026-12-11. [National Park Service](https://www.nps.gov/yell/planyourvisit/exploreoldfaithful.htm) · [USGS Yellowstone Volcano Observatory](https://www.usgs.gov/observatories/yvo/news/beyond-bathroom-top-visitor-questions-yellowstones-thermal-areas) · [Azzalini and Bowman](https://tommasorigon.github.io/StatI/approfondimenti/Azzalini1990.pdf#page=5)
+
+The live candidate is `Old Faithful.webm` by Dschwen. The Commons page identifies it as the uploader's own work and lists CC BY-SA 3.0 Unported. Commercial adaptation is permitted subject to attribution, disclosure of edits and ShareAlike. The page reports a Vorbis stream. The candidate record specifies discarding source audio because it was unreviewed. The pinned page revision was inaccessible through supported web tools, and the canonical file page was accessible. The alternate vertical clip was rejected because the listing could not be opened to verify the license and attribution. [Commons file page](https://commons.wikimedia.org/wiki/File:Old_Faithful.webm) · [Creative Commons deed](https://creativecommons.org/licenses/by-sa/3.0/)
+
+The live job remains under `workspace/jobs/phase03-old-faithful/`. Live acquisition was permission-gated and was not performed. The asset hash, actual stream metadata, frame content and ShareAlike delivery compatibility remain unverified for that candidate. The next live step requires an authorized local clip and review of applicable conditions. Phase 03 acceptance requires live candidate evidence when available, with acquisition conditional on permission.
+
+Native delegation used the repository `research` role (configured GPT-6.2 Sol / medium) to check the live evidence and the `reviewer` role (configured GPT-6.2 Sol / high) for read-only review. The research agent reported seven exact queries and one viable candidate. The reviewer ran the 32-test predecessor suite, reproduced a conflicting rejection override, generic license evidence, a publication interruption and an unrelated blocker being cleared. The main session fixed and retested those cases, owned implementation and tests, and checked the live CLI handoff. The runtime did not separately report model execution metadata. No delegation fallback was needed.
+
+**Next prompt** `prompts/dev/04-footage-intelligence.txt`.
 
 ## Handoff template (append/update after each task)
 - Phase and status (passed, partial/blocked, pending):
