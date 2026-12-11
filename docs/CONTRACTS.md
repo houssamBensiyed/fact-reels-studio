@@ -5,6 +5,10 @@ All production data lives under ignored `workspace/jobs/<job_id>/`, not tracked 
 ## State and invalidation
 `state.json`: schema_version, job_id, status, active request_id, input/output hashes, completed step records, blocker, updated_at. Starter states `draft`, `awaiting_voice`, `voice_ready`. Target ordered states: draft -> researched -> footage_ready -> script_ready -> awaiting_voice -> voice_ready -> aligned -> timeline_ready -> preview_ready -> qc_passed -> exported. `blocked` should be a recorded reason on the last stable state (not a false success). `resume` selects next incomplete gate and skips unchanged completed steps. Each step declares dependencies, input digest, output digest, tool/model version (when known), status and error. New script/style invalidates voice and all downstream steps; new audio invalidates alignment and later; new footage invalidates dependent shot/timeline/render/QC; a changed claim invalidates affected script. A versioned voice request and audio bound to that request are retained for audit; stale audio cannot be silently reused. Starter permits manual demo voice requests before research; production orchestration must enforce gates.
 
+Phase 01 writes state schema 2. It reads schema 1 as demo state and upgrades it on the next state mutation. The `steps` map records dependency names and output digests. Changing a dependency's output removes affected completion records while preserving their files for audit. A blocker records `step`, `code`, `message` and `action` alongside the last stable status. Commands serialize mutations with a per-job POSIX file lock. State is published after the referenced artifacts, so interrupted commands can safely reuse matching artifacts on retry. An interrupted empty initialization can be retried with `new`. If existing artifacts have lost their state manifest, restore it from backup.
+
+Voice requests use schema 1 and retain starter request fingerprints. The request's `output_file` names the first recording. Replacements live at `voice/<request_id>/recordings/<sha256>/voiceover.wav`, with the active relative path, format, duration and checksum in `state.voice`. The production voice gate requires completed research, footage review and script steps. It matches supplied voice text against the newline-joined beat texts from the checksummed prepared `script.json`. The script gate will own claim and shot eligibility validation. A production import requires the matching request ID, and transcript verification is deferred to alignment.
+
 ## Artifacts (target)
 
 | File | Minimum data |
@@ -18,6 +22,12 @@ All production data lives under ignored `workspace/jobs/<job_id>/`, not tracked 
 | `timeline.json` | duration_ms, fps, canvas, source assets/hashes, cuts[] with source in/out and output in/out in integer ms, crop and gain, caption cues[] with text and active word/time, audio reference |
 | `qc.json` | result, check IDs, observed metrics, severity, visual/manual review evidence, blockers, tested artifact hashes |
 | `export/` | final.mp4, metadata.json (title, description, hashtags <=5), credits.json (rights and attribution), qc.json |
+
+## Phase 02 development render
+
+`render-media` accepts one local video, one PCM WAV and supplied caption cues. It uses the WAV duration from the selected clip start, with square-pixel 9:16 output and a narration-only audio stream. It writes an MP4 and a versioned `<output>.render.json` manifest beside it. The manifest binds the output hash to the clip, narration, rendered ASS, font, tool versions, profile and start offset. Changed inputs trigger a fresh render under the output lock. Both profiles record `publishable: false` and leave production progress at its current gate.
+
+Caption cue schema 1 uses ordered, nonoverlapping `start_ms` and `end_ms` intervals inclusive at start and exclusive at end. Each cue contains `text` with 2–5 words and at most two lines, and may include `emphasis` intervals containing a half-open range of zero-based word indices. The renderer uses centisecond ceiling and rejects intervals that cover no output frame.
 
 ## Gates
 - Claims must be traceable to source IDs, especially cultural beliefs and causal claims; reject unsupported or contradicted claims. Prefer official/local sources plus independent corroboration for surprising claims where possible. Distinguish evidence from description and uncertainty.

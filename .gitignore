@@ -9,7 +9,9 @@ output/
 browser-profile/
 playwright/.auth/
 *.har
-*.mp4
+*.[mM][pP]4
+*.[mM][pP]4.render.json
+.*.[mM][pP]4.render.lock/
 *.mkv
 *.mov
 *.webm

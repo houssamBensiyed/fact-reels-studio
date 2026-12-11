@@ -6,20 +6,42 @@ A Codex-driven, footage-first factory for Arabic faceless fact reels. This is a 
 
 Read [START_HERE.md](START_HERE.md). Use [AGENTS.md](AGENTS.md) in every Codex session; it automatically defines delegation and engineering rules for this repository. The user should not have to name agents or repeat the project rules.
 
-## Local smoke test (Python 3.11+)
+## Local smoke test (Python 3.11+ on POSIX)
 
 ```sh
 python -m reelstudio doctor
 python -m unittest discover -s tests -v
 python -m reelstudio new demo01
 python -m reelstudio request-voice demo01 --script examples/demo-script.txt --style examples/voice-style.txt
-python -m reelstudio status demo01
-# Generate the voice in Google AI Studio, save a PCM WAV, then:
-python -m reelstudio import-voice demo01 /path/to/voiceover.wav
+python -m reelstudio resume demo01
+# Generate voice in Google AI Studio, then replace REQUEST_ID with the ID printed above.
+python -m reelstudio import-voice demo01 /path/to/voiceover.wav --request-id REQUEST_ID
 python -m reelstudio status demo01
 ```
 
-The example script is a technical test, not a publishable factual reel. `workspace/` contains ignored private job files. The active request ID and imported WAV are saved on disk; resume in a later session without keeping a model running. Starter WAV validation checks structure and duration, not whether the speaker read the right script.
+The example script is for a demo job. `new JOB --production` starts at the research gate, and production voice imports require the active request ID. The commands needed to prepare production artifacts arrive in later phases.
+
+`resume` prints the next gate, any recorded blocker, and the exact manual handoff when a job awaits voice. `workspace/` contains ignored private job files. The first recording for a request uses `voiceover.wav`. Replacements preserve previous recordings, and `state.json` identifies the active one. If the process stops during a write, retry the same command.
+
+PCM WAV imports work with Python alone. With FFmpeg on `PATH`, the importer also accepts MP3, M4A, AAC, FLAC, Ogg and Opus and converts them to mono 48 kHz, 16-bit PCM. Imports are limited to 50 MiB and must yield 0.1–180 seconds of valid PCM. `voice_ready` records a structurally valid recording with its duration and checksum. Spoken-script verification remains pending.
+
+## Local media slice
+
+Use FFmpeg and FFprobe with libx264, AAC, libass, HarfBuzz and FriBidi, plus Fontconfig and an installed Arabic font. `python -m reelstudio doctor` reports the encoders, active complex shaper and selected font. Font selection tries **Noto Sans Arabic**, **Noto Naskh Arabic**, then **DejaVu Sans**. Noto uses the SIL Open Font License 1.1. DejaVu uses its accompanying font license. Install one through your operating system's font packages or use your existing licensed installation.
+
+```sh
+demo_dir=$(mktemp -d)
+python examples/media_fixture.py "$demo_dir"
+python -m reelstudio probe-media "$demo_dir/synthetic-clip.mp4"
+python -m reelstudio render-media "$demo_dir/synthetic-clip.mp4" "$demo_dir/synthetic-voice.wav" \
+  "$demo_dir/cues.json" "$demo_dir/preview.mp4" --start-ms 500 --synthetic
+python -m reelstudio render-media "$demo_dir/synthetic-clip.mp4" "$demo_dir/synthetic-voice.wav" \
+  "$demo_dir/cues.json" "$demo_dir/final-test.mp4" --start-ms 500 --profile final-test --synthetic
+```
+
+For a local clip you have permission to use, supply its path and pass `--authorized-clip`. The render crops to 9:16, trims to the narration, and mutes source audio. The default preview is 540×960. The final-test profile is 1080×1920. Both use H.264/AAC, yuv420p and 30 fps, and both are development renders. A matching render manifest lets a repeated command reuse the verified output.
+
+Caption JSON uses `schema_version: 1` and a `cues` array. Each cue has integer `start_ms` and `end_ms` relative to the WAV, and `text` with 2–5 words. Supply a newline for an explicit second line or let the renderer wrap a long group. Optional `emphasis` entries have their own `start_ms` and `end_ms` inside the cue and zero-based `word_start` and exclusive `word_end`. ASS timestamps round up to the next centisecond, and each cue and emphasis must cover at least one 30 fps frame. Review the preview with your own cue text to check placement and readability. The generated fixture shows the complete format.
 
 ## GitHub setup
 
