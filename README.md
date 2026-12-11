@@ -60,6 +60,22 @@ python -m reelstudio resume JOB
 
 All five sourcing commands take an optional `--config config/production.example.json`. Use the same production configuration throughout a job. A missing or inaccessible license can be addressed with a documented grant from the rights holder or a replacement clip. The CLI checks the provenance, license fields and local bytes offline. Source and rights review remains the responsibility of the operator submitting the manifest.
 
+## Index and review footage
+
+Run `index-footage` with an asset ID from the installed footage manifest. The command prints detected source intervals, actual frame timecodes and the contact sheet path relative to the job directory. It requires FFmpeg with `drawtext`, FFprobe, Fontconfig and a supported local font.
+
+```sh
+python -m reelstudio index-footage JOB ASSET_ID
+python -m reelstudio index-footage JOB ASSET_ID --start-ms 1500 --end-ms 3500
+python -m reelstudio import-shots JOB /path/to/shot-labels.json
+python -m reelstudio search-shots JOB --action "erupts" --asset-id ASSET_ID
+python -m reelstudio search-shots JOB --review pending --evidence-key INDEX_KEY
+```
+
+Open the contact sheet and describe actions you can see in the frames. Use a refinement range to examine a cut or an ambiguous action more closely. Record uncertainty with the review flag and confidence. The [shot label format](docs/CONTRACTS.md#phase-04-footage-intelligence) defines how to cite frames. If you cannot inspect the sheets, have someone inspect them and supply labels before completing the shot gate.
+
+To try the indexer on the synthetic development clip, run `python -m reelstudio index-fixture "$demo_dir/synthetic-clip.mp4"` after generating the local media slice fixture. That command marks its output as a fixture and stores it under the workspace fixture cache.
+
 ## GitHub setup
 
 Unzip, open a terminal in `fact-reels-studio/`, then:

@@ -5,8 +5,10 @@ import json
 from pathlib import Path
 import shutil
 import sys
-from .jobs import JobError, job_dir, job_lock, load_state, new_job, next_gate
+from .footage_index import build_index
+from .jobs import JobError, job_dir, job_lock, load_state, new_job, next_gate, safe_child
 from .media import media_capabilities, probe_media, render_media
+from .shots import REVIEW_ACTION, import_shots, index_footage, search_shots
 from .sourcing import import_input, sourcing_limits, validate_input, verify_published
 from .voice import import_voice, read_request, request_voice
 
@@ -42,6 +44,23 @@ def parser() -> argparse.ArgumentParser:
         sub.add_argument("--config", type=Path, help="Production JSON with sourcing limits")
         if command == "validate-footage":
             sub.add_argument("--job-root", type=Path, help="Base for paths in an installed footage manifest")
+    index = cmds.add_parser("index-footage", help="Index an authorized asset already imported into a production job")
+    index.add_argument("job_id")
+    index.add_argument("asset_id")
+    fixture = cmds.add_parser("index-fixture", help="Index a marked development fixture outside production jobs")
+    fixture.add_argument("clip", type=Path)
+    for sub in (index, fixture):
+        sub.add_argument("--start-ms", type=int, help="Targeted refinement start in source milliseconds")
+        sub.add_argument("--end-ms", type=int, help="Targeted refinement end in source milliseconds")
+    labels = cmds.add_parser("import-shots", help="Validate and import shot labels based on indexed frames")
+    labels.add_argument("job_id")
+    labels.add_argument("manifest", type=Path)
+    search = cmds.add_parser("search-shots", help="Search imported shot observations and evidence")
+    search.add_argument("job_id")
+    search.add_argument("--action", help="Case-insensitive substring of observed action")
+    search.add_argument("--asset-id")
+    search.add_argument("--evidence-key", help="Index key of a referenced contact sheet")
+    search.add_argument("--review", choices=("all", "pending", "reviewed"), default="reviewed")
     probe = cmds.add_parser("probe-media", help="Inspect a local clip with FFprobe")
     probe.add_argument("clip", type=Path)
     render = cmds.add_parser("render-media", help="Render a development preview or final-profile test")
@@ -68,6 +87,10 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "render-media":
             result = render_media(args.clip, args.narration, args.cues, args.output,
                                   start_ms=args.start_ms, profile=args.profile, synthetic=args.synthetic)
+        elif args.command == "index-fixture":
+            cache = safe_child(args.workspace, ".cache/footage-fixtures")
+            result = build_index(args.clip, cache, start_ms=args.start_ms, end_ms=args.end_ms)
+            result.update(provenance="fixture", contact_sheet=str(cache / result["key"] / "contact.jpg"))
         elif args.command == "new":
             root = new_job(args.workspace, args.job_id, mode="production" if args.production else "demo")
             result = load_state(root)
@@ -90,12 +113,21 @@ def main(argv: list[str] | None = None) -> int:
                     result["action"] = "Run research with a reviewed research manifest."
                 elif args.command == "resume" and result["next_gate"] == "footage":
                     result["action"] = "Record candidates with discover-footage, then use import-footage with authorized local files."
+                elif args.command == "resume" and result["next_gate"] == "shots":
+                    result["action"] = f"Run index-footage on an installed asset. {REVIEW_ACTION}"
                 elif args.command == "resume" and result["next_gate"]:
                     result["action"] = "This gate requires a later development phase."
             elif args.command == "request-voice":
                 result = request_voice(root, args.script, args.style)
             elif args.command == "import-voice":
                 result = import_voice(root, args.audio, args.request_id)
+            elif args.command == "index-footage":
+                result = index_footage(root, args.asset_id, start_ms=args.start_ms, end_ms=args.end_ms)
+            elif args.command == "import-shots":
+                result = import_shots(root, args.manifest)
+            elif args.command == "search-shots":
+                result = search_shots(root, action=args.action, asset_id=args.asset_id,
+                                      evidence_key=args.evidence_key, review=args.review)
             else:
                 kind = {"research": "research", "discover-footage": "discovery", "import-footage": "footage"}[args.command]
                 result = import_input(root, kind, args.manifest, sourcing_limits(args.config))

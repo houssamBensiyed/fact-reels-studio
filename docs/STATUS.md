@@ -9,7 +9,7 @@ This file is the source of truth for phase handoff. Update only with observed ev
 | 01 Foundation | Passed | 14/14 focused tests and 22/22 full-suite tests passed. Separate CLI processes completed manual handoff with fixture audio. FFmpeg normalization, missing FFmpeg, concurrent access and restart after interrupted writes were verified. |
 | 02 Media vertical slice | Passed | 10/10 focused tests and 32/32 full-suite tests passed. Real local FFmpeg rendered both synthetic profiles. FFprobe, decoded audio and visual Arabic review passed. |
 | 03 Facts and sourcing | Passed | 14/14 focused and 46/46 full-suite tests passed. A live Old Faithful claim and footage candidate were verified at source level and recorded. The demo remains at the authorized footage import gate. |
-| 04 Footage intelligence | Pending | |
+| 04 Footage intelligence | Implemented / live gate blocked | 12/12 focused and 58/58 full-suite tests passed. Base and refined synthetic sheets were inspected. The real-clip smoke requires an authorized local asset. |
 | 05 Script and scene planning | Pending | |
 | 06 Alignment and final editing | Pending | |
 | 07 Integrated QA / MVP | Pending | |
@@ -105,6 +105,28 @@ The live job remains under `workspace/jobs/phase03-old-faithful/`. Live acquisit
 Native delegation used the repository `research` role (configured GPT-6.2 Sol / medium) to check the live evidence and the `reviewer` role (configured GPT-6.2 Sol / high) for read-only review. The research agent reported seven exact queries and one viable candidate. The reviewer ran the 32-test predecessor suite, reproduced a conflicting rejection override, generic license evidence, a publication interruption and an unrelated blocker being cleared. The main session fixed and retested those cases, owned implementation and tests, and checked the live CLI handoff. The runtime did not separately report model execution metadata. No delegation fallback was needed.
 
 **Next prompt** `prompts/dev/04-footage-intelligence.txt`.
+
+## Phase 04 handoff, 2026-12-11
+
+Phase 04 implementation and fixture verification are complete on `main` in the working tree. The phase added `reelstudio/footage_index.py`, `reelstudio/shots.py` and `tests/test_footage_intelligence.py`. It updated `reelstudio/__main__.py`, `reelstudio/sourcing.py`, `README.md`, `docs/CONTRACTS.md` and this handoff.
+
+The indexer partitions a video at detected hard cuts and creates bounded, timestamped JPEG contact sheets. Refinement selects at most 24 actual frame onsets within a clamped range up to eight seconds. Source-relative integer times retain a mapping to native presentation timestamps. Source bytes, sampling settings, FFmpeg and FFprobe version fingerprints and the font hash key the cache. Reviewed observations are imported separately and bind exact asset IDs to hashed index and sheet evidence. Search filters by action, asset, evidence index and review status. Production rejects declared fixtures at the manifest, asset and shot levels. Provenance of unmarked video depends on the reviewed sourcing records.
+
+| Command or check | Observed result |
+|---|---|
+| `python -m unittest discover -s tests -p test_footage_intelligence.py -v` | 12/12 passed. Coverage includes exact cuts, a positive native timestamp offset, both sides of range clamping, source and setting cache invalidation, corrupt sheet recovery, invalid labels and fixtures, reviewed action and evidence filtering, interrupted publication and footage replacement. |
+| `python -m unittest discover -s tests -v` | 58/58 passed with no skips. Phase 04 tests ran real FFmpeg and FFprobe on synthetic media and simulated cleared production inputs only in isolated tests. |
+| `ffmpeg -version`, `ffprobe -version` and `python -m reelstudio --help` | Exit 0. Both media tools reported n9.1. CLI help listed `index-footage`, `index-fixture`, `import-shots` and `search-shots`. |
+| `python -m reelstudio --workspace "$proof_dir" index-fixture "$proof_dir/synthetic-cuts.mp4"` and the same command with `--start-ms 750 --end-ms 1750` | Both exited 0. The three-second fixture cut from black to white at 1,000 ms and returned to black at 2,000 ms. Visual inspection confirmed readable labels on the base sheet at 0, 500, 1,500 and 2,500 ms, and on the refined sheet at 800–1,700 ms in 100 ms steps. The refined image showed the first white frame at exactly 1,000 ms. |
+| `ffprobe -v error -show_entries stream=codec_type,width,height -of compact "$proof_dir/synthetic-cuts.mp4"` | Exit 0. One 192×108 video stream. The fixture is silent and the outputs are JPEGs. |
+| `python -m reelstudio resume phase03-old-faithful` | Exit 0. The recorded claim remains accepted. The next gate is `footage`, and the job has candidate metadata without an imported asset. |
+| `git diff --check`, `git ls-files --cached --others --exclude-standard` and `git check-ignore workspace/jobs/phase03-old-faithful/footage/shots.json workspace/jobs/phase03-old-faithful/footage/index/asset/example/contact.jpg workspace/.cache/footage-fixtures/example/index.json` | Diff check passed. No generated assets or private job files were eligible for Git. All three ignore probes matched. |
+
+Native delegation used the repository `media` role (configured GPT-6.2 Sol / medium) for implementation and the `reviewer` role (configured GPT-6.2 Sol / high) for independent read-only review. The media agent exercised synthetic offset MP4 and portrait variable-frame-rate WebM and visually inspected their sheets. The reviewer independently confirmed source timing on variable-rate, shifted and single-frame fixtures. Review reproduced mixed provenance and a missing-sheet bypass on resume, then verified both fixes and recovery by reindexing. The main session owned label validation, CLI and sourcing integration, regression tests and final visual review. Runtime execution metadata was unavailable separately from the role configuration. No sequential fallback was used.
+
+The live labeling smoke remains blocked because no authorized local rights-cleared clip is available in the job. To clear it, supply and import an authorized Old Faithful clip or another reviewed asset, index it, inspect the displayed frames and import at least one reviewed real shot. The hard-cut detector proposes boundaries for review. Refinement remains limited to sources of at most 120 seconds and 12,000 frames, with a supported local label font and FFmpeg `drawtext`. No live label, production output or phase 05 work was performed.
+
+**Next prompt after the live gate** `prompts/dev/05-script-planning.txt`.
 
 ## Handoff template (append/update after each task)
 - Phase and status (passed, partial/blocked, pending):

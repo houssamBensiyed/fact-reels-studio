@@ -62,6 +62,27 @@ Discovery accepts candidate metadata alone. A rejected source may be reconsidere
 
 Private, immutable manifest snapshots bind the research and footage step digests to their installed versions. The job lock covers publication, and `resume` can restore an interrupted write to the visible manifest. Discovery alone leaves the footage step incomplete. Shot review owns the later `footage_ready` gate.
 
+## Phase 04 footage intelligence
+
+`index-footage JOB ASSET_ID` reads the first playable video stream from an installed, rights-cleared asset. Deterministic hard-cut candidates partition the video into half-open intervals. Source time zero is the first presented video frame. The index records its original presentation timestamp (`first_pts`), the stream `time_base`, and each sampled frame's original `pts`. The displayed `timestamp_ms` is the frame's offset from `first_pts` rounded down to milliseconds. The video end is rounded up. Use these source-relative milliseconds for shot labels.
+
+Each sheet samples up to 24 frames at their actual presentation times. A refinement requires both bounds, clamps them to the video and samples a range of at most eight seconds at a higher density. It never adds an automatic cut or action to the base index. The indexer supports sources up to 120 seconds, 12,000 frames and 4,096 pixels per side, within the existing imported clip byte limit. Automatic cuts are provisional. A shot label may use a reviewer-selected segment backed by actual frames. Inspect the sheets or seek manual review for actions that require interpretation.
+
+The per-asset cache lives at `footage/index/<asset_id>/<index_key>/` and contains `index.json` and `contact.jpg`. The key binds source hash, sampling settings, tool versions and the label font. The index verifies the JPEG checksum before reuse. Fixture indexes are stored separately under the workspace fixture cache. A production label must resolve against an eligible asset in the current imported manifest and its per-asset cache.
+
+Shot label manifests use `schema_version: 1`, `provenance: "real"` and a `shots` array. Each label contains the following fields.
+
+| Field | Contents |
+|---|---|
+| `shot_id`, `asset_id` | A unique shot ID and exact installed asset ID. |
+| `start_ms`, `end_ms` | Integer source-relative bounds, inclusive at start and exclusive at end, within the video stream. |
+| `observed_action` | A concise description of visible action based on inspected frames. |
+| `confidence`, `reviewed` | Confidence from 0 to 1 and a Boolean review flag. Reviewed shots require confidence of at least 0.8. At least one reviewed shot is required to complete the gate. |
+| `evidence[]` | One or more references with `index_key` and the exact sampled `timestamp_ms` inside the shot. The importer adds the job-relative contact sheet path and index and sheet hashes. |
+| `focal_point`, `crop_hint` | Optional normalized `[x, y]` coordinates measured from the upper left of the displayed frame and an optional text framing note. |
+
+`import-shots` publishes `footage/shots.json` and records a completion bound to the active footage digest. Replacing footage invalidates that completion. `search-shots` verifies current asset bytes and frame references. It defaults to reviewed observations and supports filtering by action substring, asset ID, evidence index and review flag. Pending observations can be included explicitly for refinement.
+
 ## Gates
 - Claims must be traceable to source IDs, especially cultural beliefs and causal claims; reject unsupported or contradicted claims. Prefer official/local sources plus independent corroboration for surprising claims where possible. Distinguish evidence from description and uncertainty.
 - Shot/cut/claim IDs resolve; source time bounds and output coverage are valid, no negative, inverted or accidental out-of-range times, no unintended gap or overlap; output duration follows actual voice and explicit tail policy. Asset rights and hashes validated at timeline and export gates.

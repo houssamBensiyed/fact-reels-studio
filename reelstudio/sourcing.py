@@ -286,6 +286,8 @@ def asset_entries(payload: dict, limits: dict) -> list[tuple[dict, dict, Footage
     used = set()
     entries = []
     for asset_id, asset in assets.items():
+        require(asset.get("provenance", payload["provenance"]) == payload["provenance"],
+                f"Asset {asset_id} provenance conflicts with its footage manifest")
         candidate_id = identifier(asset.get("candidate_id"), "asset candidate")
         candidate = candidates.get(candidate_id)
         require(candidate is not None and candidate["status"] == "candidate" and candidate_id not in used,
@@ -398,8 +400,9 @@ def snapshot_for(root: Path, step: str, fingerprint: str) -> Path:
     return safe_child(root, f".sourcing/{step}/{fingerprint}.json")
 
 
-def verify_published(root: Path, state: dict) -> None:
+def verify_published(root: Path, state: dict, *, check_shots: bool = True) -> None:
     """Check committed inputs under the job lock and recover an interrupted alias write."""
+    footage = None
     for step, action in ACTIONS.items():
         record = state["steps"].get(step)
         if not record or record["tool_version"] != VERSION:
@@ -415,11 +418,14 @@ def verify_published(root: Path, state: dict) -> None:
                     f"Published {step} artifact checksum mismatch. {action}")
             atomic_bytes(target, snapshot)
         if step == "footage":
-            manifest = load_json(target)
-            merged = candidate_history(root, state, manifest)
-            for asset in manifest["assets"]:
+            footage = load_json(target)
+            merged = candidate_history(root, state, footage)
+            for asset in footage["assets"]:
                 key = asset["candidate_id"]
                 require(merged[key]["status"] == "candidate", f"Installed clip {key} has a recorded rejection. {action}")
+    if check_shots and "shots" in state["steps"]:
+        from .shots import verify_published_shots
+        verify_published_shots(root, state, footage)
 
 
 def saved_candidates(root: Path) -> dict:
