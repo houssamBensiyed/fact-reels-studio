@@ -23,7 +23,7 @@ STEPS = {
     "research": ((), "researched"),
     "footage": ((), "draft"),
     "shots": (("footage",), "footage_ready"),
-    "script": (("research",), "script_ready"),
+    "script": (("research", "shots"), "script_ready"),
     "request_voice": (("script",), "awaiting_voice"),
     "import_voice": (("request_voice",), "voice_ready"),
     "align": (("import_voice",), "aligned"),

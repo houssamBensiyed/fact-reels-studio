@@ -10,7 +10,7 @@ This file is the source of truth for phase handoff. Update only with observed ev
 | 02 Media vertical slice | Passed | 10/10 focused tests and 32/32 full-suite tests passed. Real local FFmpeg rendered both synthetic profiles. FFprobe, decoded audio and visual Arabic review passed. |
 | 03 Facts and sourcing | Passed | 14/14 focused and 46/46 full-suite tests passed. A live Old Faithful claim and footage candidate were verified at source level and recorded. The demo remains at the authorized footage import gate. |
 | 04 Footage intelligence | Implemented / live gate blocked | 12/12 focused and 58/58 full-suite tests passed. Base and refined synthetic sheets were inspected. The real-clip smoke requires an authorized local asset. |
-| 05 Script and scene planning | Pending | |
+| 05 Script and scene planning | Passed offline / live sample pending | 12/12 focused and 70/70 full-suite tests passed. Verified a 35-second Arabic fixture plan and manual handoff. The Old Faithful job still needs authorized, reviewed footage. |
 | 06 Alignment and final editing | Pending | |
 | 07 Integrated QA / MVP | Pending | |
 | 08 Browser voice (optional) | Optional / pending | Manual provider remains default |
@@ -127,6 +127,28 @@ Native delegation used the repository `media` role (configured GPT-6.2 Sol / med
 The live labeling smoke remains blocked because no authorized local rights-cleared clip is available in the job. To clear it, supply and import an authorized Old Faithful clip or another reviewed asset, index it, inspect the displayed frames and import at least one reviewed real shot. The hard-cut detector proposes boundaries for review. Refinement remains limited to sources of at most 120 seconds and 12,000 frames, with a supported local label font and FFmpeg `drawtext`. No live label, production output or phase 05 work was performed.
 
 **Next prompt after the live gate** `prompts/dev/05-script-planning.txt`.
+
+## Phase 05 handoff, 2026-12-11
+
+Phase 05 passed its development gates on `main` in the working tree. Phase 04's mandatory offline checks passed again. Its separate live footage check carries forward to integrated QA under the roadmap. Phase 05 added `reelstudio/script_planning.py`, `tests/test_script_planning.py` and `examples/script-planning.fixture.json`. It updated `reelstudio/__main__.py`, `reelstudio/jobs.py`, `reelstudio/voice.py`, `tests/test_foundation.py`, `prompts/production/produce-reel.txt`, `README.md`, `docs/CONTRACTS.md` and this handoff.
+
+`prepare-script` validates sentence-to-claim links and reviewed shot candidates, allocates provisional coverage, and publishes the script and manual request together. The bounded allocation ranks footage by visual match and reviewed confidence, then reserves source ranges for beats with fewer eligible candidates. The operator still checks each sentence against its cited evidence and inspects selected ranges for the relevant action. The request fingerprint binds the exact script, style and prepared plan, including current research, footage and shot digests. A change invalidates dependent voice state. Prior recordings remain on disk.
+
+| Command or check | Observed result |
+|---|---|
+| `python -m unittest discover -s tests -p test_footage_intelligence.py -v` | 12/12 passed. Real FFmpeg and FFprobe exercised synthetic assets for the Phase 04 offline predecessor gate. |
+| `python -m unittest discover -s tests -p test_script_planning.py -v` | 12/12 passed. Covers schema and claim links, sentence structure, missing, pending and irrelevant shots, insufficient coverage, overlapping source ranges, constrained-beat allocation, draft timing, stale script/style/evidence requests, import, idempotency, blocker preservation and interrupted publication. |
+| `python -m unittest discover -s tests -p test_foundation.py -v` | The reviewer independently observed 14/14 pass. |
+| `python -m unittest discover -s tests -v` | Final run passed 70/70, with no skips. |
+| `python -m json.tool examples/script-planning.fixture.json`, `python -m reelstudio --help`, and `python -m reelstudio prepare-script --help` | Exited 0. The CLI lists and accepts the new command. |
+| `python -m reelstudio resume phase03-old-faithful` | Exit 0. The verified research remains accepted and the next gate is `footage`. The job has candidate metadata and requires an authorized local clip before indexing, shot review and live script planning. |
+| `git diff --check`, `git ls-files --others --exclude-standard`, and `git check-ignore workspace/jobs/example/script.json workspace/jobs/example/script.txt workspace/jobs/example/voice-style.txt workspace/jobs/example/.script-planning/example.json workspace/jobs/example/voice/example/request.json` | Diff check passed. The only new eligible files were source code, tests and the labeled JSON fixture. All five job-artifact probes matched. |
+
+Native delegation used the project `editor` role (configured GPT-6.1 Terra / medium) for the original Arabic fixture and production instructions, and `reviewer` (configured GPT-6.2 Sol / high) for read-only review. Review found a size mismatch at the voice gate, a corrupt schema error, candidate allocation that could consume a later beat's only shot, and unrelated blocker clearing. These were fixed and covered by the focused suite. The main session owned implementation, integration and final verification. Separate runtime execution metadata was unavailable. No delegation fallback was needed.
+
+The 35-second sample is explicitly fictional. The tests simulated reviewed observations and exercised the manual request and import with synthetic WAV data. No Google AI Studio generation or real production footage inspection was performed. The live sample remains pending until an authorized clip can be imported and visually reviewed. Phase 06 will use actual voice timing when a recording is available.
+
+**Next prompt** `prompts/dev/06-alignment-editing.txt`.
 
 ## Handoff template (append/update after each task)
 - Phase and status (passed, partial/blocked, pending):

@@ -76,6 +76,19 @@ Open the contact sheet and describe actions you can see in the frames. Use a ref
 
 To try the indexer on the synthetic development clip, run `python -m reelstudio index-fixture "$demo_dir/synthetic-clip.mp4"` after generating the local media slice fixture. That command marks its output as a fixture and stores it under the workspace fixture cache.
 
+## Prepare Arabic narration and request voice
+
+After research and shot review, write an original conversational Arabic script using the facts that the available footage can support. Link each factual sentence to verified claims and give each beat reviewed shot candidates. Use the [fixture template](examples/script-planning.fixture.json) and the [script planning contract](docs/CONTRACTS.md#phase-05-script-and-scene-planning) for the input format and scoring rubric.
+
+```sh
+python -m reelstudio prepare-script JOB /path/to/script-input.json
+python -m reelstudio resume JOB
+# Use the exact script and style in Google AI Studio and export a PCM WAV.
+python -m reelstudio import-voice JOB /path/to/voiceover.wav --request-id REQUEST_ID
+```
+
+Inspect `script.json` for the selected scene ranges. Its estimated timing is provisional until alignment. The same job directory holds `script.txt` and `voice-style.txt`. Use the request ID printed by `prepare-script` or `resume`. If the script or style needs a revision, update the input manifest and run `prepare-script` again before generating the recording.
+
 ## GitHub setup
 
 Unzip, open a terminal in `fact-reels-studio/`, then:

@@ -248,12 +248,6 @@ voice.import_voice(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
         self.assertEqual(import_voice(root, self.audio, request["request_id"]), first)
         self.assertEqual((root / "state.json").read_bytes(), before)
 
-        changed = jobs.digest(b"changed footage fixture")
-        state = jobs.record_step(load_state(root), "footage", changed, changed, "synthetic-test/1")
-        self.assertEqual(jobs.next_gate(state), "shots")
-        self.assertIn("align", state["steps"])
-        self.assertNotIn("timeline", state["steps"])
-
         self.audio.write_bytes(synthetic_wav(value=1))
         import_voice(root, self.audio, request["request_id"])
         state = load_state(root)
@@ -267,6 +261,12 @@ voice.import_voice(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
         self.assertEqual(set(state["steps"]), {"research", "footage", "shots", "script", "request_voice"})
         self.assertEqual(state["status"], "awaiting_voice")
         self.assertTrue((root / first["path"]).is_file())
+
+        changed = jobs.digest(b"changed footage fixture")
+        state = jobs.record_step(state, "footage", changed, changed, "synthetic-test/1")
+        self.assertEqual(jobs.next_gate(state), "shots")
+        self.assertEqual(set(state["steps"]), {"research", "footage"})
+        self.assertIsNone(state["request_id"])
 
     def test_starter_job_state_is_readable_and_upgraded_on_mutation(self) -> None:
         self.script.write_bytes(b"Legacy first line\r\nLegacy second line\r\n")

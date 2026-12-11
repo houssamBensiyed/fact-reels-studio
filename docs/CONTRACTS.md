@@ -7,7 +7,7 @@ All production data lives under ignored `workspace/jobs/<job_id>/`, outside Git.
 
 Phase 01 writes state schema 2. It reads schema 1 as demo state and upgrades it on the next state mutation. The `steps` map records dependency names and output digests. Changing a dependency's output removes affected completion records while preserving their files for audit. A blocker records `step`, `code`, `message` and `action` alongside the last stable status. Commands serialize mutations with a per-job POSIX file lock. State is published after the referenced artifacts, so interrupted commands can safely reuse matching artifacts on retry. An interrupted empty initialization can be retried with `new`. If existing artifacts have lost their state manifest, restore it from backup.
 
-Voice requests use schema 1 and retain starter request fingerprints. The request's `output_file` names the first recording. Replacements live at `voice/<request_id>/recordings/<sha256>/voiceover.wav`, with the active relative path, format, duration and checksum in `state.voice`. The production voice gate requires completed research, footage review and script steps. It matches supplied voice text against the newline-joined beat texts from the checksummed prepared `script.json`. The script gate will own claim and shot eligibility validation. A production import requires the matching request ID, and transcript verification is deferred to alignment.
+Demo voice requests retain the starter fingerprint and schema 1. Phase 05 production requests use schema 2 and include the prepared script digest. The request's `output_file` names the first recording. Replacements live at `voice/<request_id>/recordings/<sha256>/voiceover.wav`, with the active relative path, format, duration and checksum in `state.voice`. A production import requires the matching request ID. Alignment owns transcript verification.
 
 ## Artifacts (target)
 
@@ -18,6 +18,7 @@ Voice requests use schema 1 and retain starter request fingerprints. The request
 | `footage/manifest.json` | Candidate records, acquired assets, license and permission evidence, source audio dispositions, checksums and technical metadata |
 | `footage/shots.json` | shot_id, asset_id, start_ms, end_ms (exclusive), observed actions, frame references, confidence/review status, crop/focal hints; no inferred action presented as observed |
 | `script.json` | language, dialect, target duration, beats[] with id, exact text, claim_ids, eligible_shot_ids, role (hook/context/process/payoff) |
+| `script.txt`, `voice-style.txt` | Exact spoken Arabic and manual recording style from the committed script |
 | `voice/<request_id>/request.json` | exact script/style, request_id, expected input, provider; `voiceover.wav` (PCM) plus hash/duration in state; starter filename is `request.json` |
 | `alignment.json` | audio hash, transcript, tokens[] with text/start_ms/end_ms/confidence or review flag, mismatch spans, language, tool version |
 | `timeline.json` | duration_ms, fps, canvas, source assets/hashes, cuts[] with source in/out and output in/out in integer ms, crop and gain, caption cues[] with text and active word/time, audio reference |
@@ -82,6 +83,22 @@ Shot label manifests use `schema_version: 1`, `provenance: "real"` and a `shots`
 | `focal_point`, `crop_hint` | Optional normalized `[x, y]` coordinates measured from the upper left of the displayed frame and an optional text framing note. |
 
 `import-shots` publishes `footage/shots.json` and records a completion bound to the active footage digest. Replacing footage invalidates that completion. `search-shots` verifies current asset bytes and frame references. It defaults to reviewed observations and supports filtering by action substring, asset ID, evidence index and review flag. Pending observations can be included explicitly for refinement.
+
+## Phase 05 script and scene planning
+
+`prepare-script JOB MANIFEST` requires a production job with verified research and reviewed shots. It rechecks the active source and shot evidence and accepts a script input with `schema_version: 1`, `provenance: "real"`, `language: "ar"`, `dialect`, `voice_style`, `target_duration_ms` (25000–45000) and four beats in hook, context, process and payoff order. The [fictional fixture template](../examples/script-planning.fixture.json) shows the input shape. Fixture data is rejected at production import.
+
+| Beat input | Contents |
+|---|---|
+| `id`, `role`, `estimated_ms` | A unique ID, the beat's role and an integer estimate of at least 1000 ms. Estimates sum to the target. The validator caps estimated pace at five whitespace-separated words per second as a plausibility check. |
+| `sentences[]` | Up to eight entries with one printable Arabic sentence in `text`, a `kind` of `factual` or `framing` and `claim_ids[]`. Factual sentences require at least one verified claim ID and framing requires an empty list. The operator checks that each referenced passage supports the exact spoken wording and that framing carries no factual premise. Attribute beliefs and preserve uncertainty in the wording. |
+| `candidates[]` | Up to six entries with a current reviewed `shot_id`, a one-line match `rationale` and a `visual_match` score. Use 3 for the action or detail discussed, 2 for directly relevant supporting footage and 1 for generic context. Only scores 2 and 3 contribute coverage. Assess the actual indexed frames and refine the label where needed. |
+
+Candidates are ranked by score, then reviewed-shot confidence and shot ID. Beats with fewer eligible candidates reserve source ranges first, with script order breaking ties. The planner fills each beat from those ranked candidates at source speed, counting each range once per underlying asset checksum and preserving at least one reviewed frame reference per selected range. Add or revise reviewed candidate ranges if allocation leaves any estimated milliseconds uncovered. Inspect each proposed range to confirm it preserves the relevant action.
+
+`script.json` contains the prepared beats with their sentence and claim mapping, ranked candidate and eligible-shot lists, selected `scenes`, and the active research, footage and shot digests. Each scene includes `shot_id`, `asset_id`, `source_start_ms`, `source_end_ms`, `estimated_start_ms`, `estimated_end_ms` and frame evidence. All ranges are half-open. Narration estimates cover the draft from 0 to `target_duration_ms` and are labeled `timing_status: "provisional"` until actual voice alignment. This artifact supplies rough scene intent for the following phase.
+
+The manual request uses the exact `script.txt` and `voice-style.txt` contents. Preparation commits the plan and request together, and `resume` can restore the visible script files from the committed snapshot. Revised research, reviewed shots or prepared script invalidate the dependent voice state. Revised styles go through `prepare-script`. The request fingerprint binds the exact wording, style and prepared plan digest, and old requests and recordings remain available for audit.
 
 ## Gates
 - Claims must be traceable to source IDs, especially cultural beliefs and causal claims; reject unsupported or contradicted claims. Prefer official/local sources plus independent corroboration for surprising claims where possible. Distinguish evidence from description and uncertainty.

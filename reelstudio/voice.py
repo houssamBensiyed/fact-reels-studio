@@ -47,8 +47,11 @@ def text_input(path: Path) -> str:
     return text
 
 
-def fingerprint(script: str, style: str) -> str:
-    payload = json.dumps({"script": script, "style": style, "provider": "manual"}, ensure_ascii=False, sort_keys=True)
+def fingerprint(script: str, style: str, script_sha256: str | None = None) -> str:
+    binding = {"script": script, "style": style, "provider": "manual"}
+    if script_sha256 is not None:
+        binding["script_sha256"] = script_sha256
+    payload = json.dumps(binding, ensure_ascii=False, sort_keys=True)
     return digest(payload.encode("utf-8"))
 
 
@@ -109,16 +112,19 @@ def inspect_wav(data: bytes) -> dict:
 
 
 class VoiceProvider(Protocol):
-    def build_request(self, script: str, style: str) -> dict: ...
+    def build_request(self, script: str, style: str, script_sha256: str | None = None) -> dict: ...
     def prepare_audio(self, data: bytes, suffix: str) -> tuple[bytes, str]: ...
 
 
 class ManualVoiceProvider:
-    def build_request(self, script: str, style: str) -> dict:
-        request_id = fingerprint(script, style)
-        return {"schema_version": 1, "request_id": request_id, "provider": "manual",
-                "script": script, "style": style, "expected_input": "PCM WAV",
-                "output_file": f"voice/{request_id}/voiceover.wav"}
+    def build_request(self, script: str, style: str, script_sha256: str | None = None) -> dict:
+        request_id = fingerprint(script, style, script_sha256)
+        request = {"schema_version": 1, "request_id": request_id, "provider": "manual",
+                   "script": script, "style": style, "expected_input": "PCM WAV",
+                   "output_file": f"voice/{request_id}/voiceover.wav"}
+        if script_sha256 is not None:
+            request.update(schema_version=2, script_sha256=script_sha256)
+        return request
 
     def prepare_audio(self, data: bytes, suffix: str) -> tuple[bytes, str]:
         if suffix == ".wav" or data.startswith(b"RIFF"):
@@ -152,9 +158,13 @@ class ManualVoiceProvider:
 MANUAL: VoiceProvider = ManualVoiceProvider()
 
 
-def production_script(root: Path, state: dict) -> str:
+def production_script(root: Path, state: dict) -> tuple[str, str | None]:
     if not {"script", "shots"} <= state["steps"].keys():
         raise JobError("Production voice requires completed research, reviewed shots and a prepared script; run resume.")
+    from .script_planning import published_script, spoken_text
+    prepared = published_script(root, state)
+    if prepared is not None:
+        return spoken_text(prepared), prepared["voice_style"]
     path = safe_child(root, "script.json")
     artifact = read_file(path, 2 * MAX_TEXT_BYTES)
     if digest(artifact) != state["steps"]["script"]["output_digest"]:
@@ -167,7 +177,7 @@ def production_script(root: Path, state: dict) -> str:
         text = "\n".join(beat["text"] for beat in beats).strip()
         if not text or len(text.encode("utf-8")) > MAX_TEXT_BYTES:
             raise ValueError
-        return text
+        return text, None
     except (KeyError, TypeError, ValueError, RecursionError) as exc:
         raise JobError("Invalid prepared script; expected a list of beats with spoken text.") from exc
 
@@ -180,13 +190,16 @@ def read_request(root: Path, request_id: str) -> dict:
             or any(len(payload[key].encode("utf-8")) > MAX_TEXT_BYTES for key in ("script", "style"))
             or payload.get("provider") != "manual"):
         raise JobError("Invalid voice request manifest")
-    expected = MANUAL.build_request(payload["script"], payload["style"])
+    script_sha256 = payload.get("script_sha256")
+    if "script_sha256" in payload and not is_digest(script_sha256):
+        raise JobError("Invalid prepared script digest in voice request")
+    expected = MANUAL.build_request(payload["script"], payload["style"], script_sha256)
     if expected["request_id"] != request_id:
         raise JobError("Voice request integrity check failed")
     # Starter manifests did not declare a version. Their shape and fingerprint are otherwise identical.
-    if "schema_version" not in payload:
+    if "schema_version" not in payload and script_sha256 is None:
         expected.pop("schema_version")
-    elif type(payload["schema_version"]) is not int:
+    elif type(payload.get("schema_version")) is not int:
         raise JobError("Invalid voice request schema")
     if payload != expected:
         raise JobError("Unsupported or corrupted voice request manifest")
@@ -197,7 +210,12 @@ def validate_voice_state(root: Path, state: dict) -> None:
     request_id = state["request_id"]
     if request_id is None:
         return
-    read_request(root, request_id)
+    request = read_request(root, request_id)
+    from .script_planning import VERSION
+    script = state["steps"].get("script", {})
+    expected_binding = script["output_digest"] if script.get("tool_version") == VERSION else None
+    if request.get("script_sha256") != expected_binding:
+        raise JobError("Voice request is bound to a different prepared script.")
     if state["steps"]["request_voice"]["input_digest"] != request_id:
         raise JobError("Voice request input digest mismatch")
     voice = state["voice"]
@@ -231,25 +249,39 @@ def upgrade_starter(root: Path, old: dict) -> dict:
     return state
 
 
+def stage_voice_request(root: Path, state: dict, script: str, style: str,
+                        script_sha256: str | None = None) -> tuple[dict, dict]:
+    """Write an immutable request while the caller holds the job lock."""
+    payload = MANUAL.build_request(script, style, script_sha256)
+    request_id = payload["request_id"]
+    target = safe_child(request_dir(root, request_id), "request.json")
+    if target.exists():
+        payload = read_request(root, request_id)
+    else:
+        atomic_json(target, payload)
+    updated = record_step(state, "request_voice", request_id, request_id, MANUAL_VERSION)
+    return updated, payload
+
+
 def request_voice(root: Path, script_path: Path, style_path: Path) -> dict:
     with job_lock(root):
         state = load_state(root)
         from .sourcing import verify_published
         verify_published(root, state)
-        script = text_input(script_path)
-        if state["mode"] == "production" and script != production_script(root, state):
-            raise JobError("Voice script differs from the prepared script; use the prepared beat text.")
-        payload = MANUAL.build_request(script, text_input(style_path))
-        request_id = payload["request_id"]
-        if state["request_id"] == request_id:
-            return read_request(root, request_id)
-        folder = request_dir(root, request_id)
-        target = safe_child(folder, "request.json")
-        if target.exists():
-            payload = read_request(root, request_id)
-        else:
-            atomic_json(target, payload)
-        save_state(root, record_step(state, "request_voice", request_id, request_id, MANUAL_VERSION))
+        prepared = production_script(root, state) if state["mode"] == "production" else None
+        script, style = text_input(script_path), text_input(style_path)
+        script_sha256 = None
+        if prepared is not None:
+            prepared_text, prepared_style = prepared
+            if script != prepared_text:
+                raise JobError("Voice script differs from the prepared script; use the prepared beat text.")
+            if prepared_style is not None:
+                if style != prepared_style:
+                    raise JobError("Voice style differs from the prepared style; update it with prepare-script.")
+                script_sha256 = state["steps"]["script"]["output_digest"]
+        updated, payload = stage_voice_request(root, state, script, style, script_sha256)
+        if updated != state:
+            save_state(root, updated)
         return payload
 
 
@@ -266,8 +298,11 @@ def import_voice(root: Path, source: Path, expected_request_id: str | None = Non
                 raise JobError("Production voice import requires --request-id; run resume for the active request.")
         if expected_request_id is not None and expected_request_id != request_id:
             raise JobError("The supplied request ID is stale; check the active request before importing")
-        if state["mode"] == "production" and read_request(root, request_id)["script"] != production_script(root, state):
-            raise JobError("Active request script differs from the prepared script; create a new voice request.")
+        if state["mode"] == "production":
+            request = read_request(root, request_id)
+            script, style = production_script(root, state)
+            if request["script"] != script or (style is not None and request["style"] != style):
+                raise JobError("Active request script or style differs from the prepared artifact; rerun prepare-script.")
         try:
             original = read_file(source, MAX_WAV_BYTES)
             source_hash = digest(original)

@@ -8,6 +8,7 @@ import sys
 from .footage_index import build_index
 from .jobs import JobError, job_dir, job_lock, load_state, new_job, next_gate, safe_child
 from .media import media_capabilities, probe_media, render_media
+from .script_planning import prepare_script, published_script
 from .shots import REVIEW_ACTION, import_shots, index_footage, search_shots
 from .sourcing import import_input, sourcing_limits, validate_input, verify_published
 from .voice import import_voice, read_request, request_voice
@@ -55,6 +56,9 @@ def parser() -> argparse.ArgumentParser:
     labels = cmds.add_parser("import-shots", help="Validate and import shot labels based on indexed frames")
     labels.add_argument("job_id")
     labels.add_argument("manifest", type=Path)
+    script = cmds.add_parser("prepare-script", help="Import a reviewed script, plan provisional scenes and request manual voice")
+    script.add_argument("job_id")
+    script.add_argument("manifest", type=Path)
     search = cmds.add_parser("search-shots", help="Search imported shot observations and evidence")
     search.add_argument("job_id")
     search.add_argument("--action", help="Case-insensitive substring of observed action")
@@ -103,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
                 with job_lock(root):
                     result = load_state(root)
                     verify_published(root, result)
+                    published_script(root, result)
                 result["next_gate"] = next_gate(result)
                 if args.command == "resume" and result["next_gate"] == "import_voice":
                     result["request"] = read_request(root, result["request_id"])
@@ -115,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
                     result["action"] = "Record candidates with discover-footage, then use import-footage with authorized local files."
                 elif args.command == "resume" and result["next_gate"] == "shots":
                     result["action"] = f"Run index-footage on an installed asset. {REVIEW_ACTION}"
+                elif args.command == "resume" and result["next_gate"] == "script":
+                    result["action"] = "Review the current claims and contact sheets, then run prepare-script with the script manifest."
                 elif args.command == "resume" and result["next_gate"]:
                     result["action"] = "This gate requires a later development phase."
             elif args.command == "request-voice":
@@ -125,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = index_footage(root, args.asset_id, start_ms=args.start_ms, end_ms=args.end_ms)
             elif args.command == "import-shots":
                 result = import_shots(root, args.manifest)
+            elif args.command == "prepare-script":
+                result = prepare_script(root, args.manifest)
             elif args.command == "search-shots":
                 result = search_shots(root, action=args.action, asset_id=args.asset_id,
                                       evidence_key=args.evidence_key, review=args.review)

@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "provenance": "fixture",
+  "language": "ar",
+  "dialect": "خليجي مبسط",
+  "target_duration_ms": 35000,
+  "voice_style": "صوت عربي طبيعي وهادئ بلهجة خليجية مفهومة، مع فضول خفيف ووقفات قصيرة بين الأفكار.",
+  "beats": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "sentences": [
+        {"text": "شوف هالكرة، تمشي لين تصدم الحاجز وتغير اتجاهها.", "kind": "factual", "claim_ids": ["fixture-deflection"]},
+        {"text": "خلنا نتتبع وش يصير في التجربة.", "kind": "framing", "claim_ids": []}
+      ],
+      "estimated_ms": 8000,
+      "candidates": [{"shot_id": "fixture-deflection-shot", "visual_match": 3, "rationale": "The fixture depicts the ball meeting the barrier and changing direction."}]
+    },
+    {
+      "id": "context",
+      "role": "context",
+      "sentences": [
+        {"text": "عندنا مسار بسيط، وفي نهايته حاجز مائل قدام الكرة.", "kind": "factual", "claim_ids": ["fixture-layout"]},
+        {"text": "خل عينك على المكان اللي تلامسه الكرة.", "kind": "framing", "claim_ids": []}
+      ],
+      "estimated_ms": 9000,
+      "candidates": [{"shot_id": "fixture-layout-shot", "visual_match": 2, "rationale": "The fixture shows the ball, track and angled barrier together."}]
+    },
+    {
+      "id": "process",
+      "role": "process",
+      "sentences": [
+        {"text": "لما تبدأ الحركة، الكرة تتقدم على المسار باتجاه الحاجز.", "kind": "factual", "claim_ids": ["fixture-approach"]},
+        {"text": "راقب مسارها لحظة وصولها.", "kind": "framing", "claim_ids": []}
+      ],
+      "estimated_ms": 9000,
+      "candidates": [{"shot_id": "fixture-approach-shot", "visual_match": 3, "rationale": "The fixture depicts the ball moving along the track toward the barrier."}]
+    },
+    {
+      "id": "payoff",
+      "role": "payoff",
+      "sentences": [
+        {"text": "بعد ملامسة الحاجز، الكرة تترك المسار الأول وتتجه للجانب.", "kind": "factual", "claim_ids": ["fixture-deflection"]},
+        {"text": "ومن فوق يبان الفرق بين اتجاهها قبل الملامسة وبعدها.", "kind": "factual", "claim_ids": ["fixture-deflection"]}
+      ],
+      "estimated_ms": 9000,
+      "candidates": [{"shot_id": "fixture-overhead-shot", "visual_match": 3, "rationale": "A separate overhead fixture view depicts the approach and the direction change after contact."}]
+    }
+  ]
+}
