@@ -11,7 +11,7 @@ This file is the source of truth for phase handoff. Update only with observed ev
 | 03 Facts and sourcing | Passed | 14/14 focused and 46/46 full-suite tests passed. A live Old Faithful claim and footage candidate were verified at source level and recorded. The demo remains at the authorized footage import gate. |
 | 04 Footage intelligence | Implemented / live gate blocked | 12/12 focused and 58/58 full-suite tests passed. Base and refined synthetic sheets were inspected. The real-clip smoke requires an authorized local asset. |
 | 05 Script and scene planning | Passed offline / live sample pending | 12/12 focused and 70/70 full-suite tests passed. Verified a 35-second Arabic fixture plan and manual handoff. The Old Faithful job still needs authorized, reviewed footage. |
-| 06 Alignment and final editing | Pending | |
+| 06 Alignment and final editing | Implemented / live gate pending | 89/89 full-suite tests passed. Both FFmpeg profiles verified with generated fixtures. Live Arabic recognition and real-reel review remain pending. |
 | 07 Integrated QA / MVP | Pending | |
 | 08 Browser voice (optional) | Optional / pending | Manual provider remains default |
 | 09 Batch / hardening | Pending | |
@@ -149,6 +149,29 @@ Native delegation used the project `editor` role (configured GPT-6.1 Terra / med
 The 35-second sample is explicitly fictional. The tests simulated reviewed observations and exercised the manual request and import with synthetic WAV data. No Google AI Studio generation or real production footage inspection was performed. The live sample remains pending until an authorized clip can be imported and visually reviewed. Phase 06 will use actual voice timing when a recording is available.
 
 **Next prompt** `prompts/dev/06-alignment-editing.txt`.
+
+## Phase 06 handoff, 2026-12-11
+
+Phase 06 was implemented on `main` in the working tree. The 70-test predecessor suite passed before implementation. As directed during this phase, local AI inference was removed from the design. A temporary installation and model download were cleaned up, and no local model inference ran. Reviewed timing imports work offline. Automatic recognition is opt-in through Groq with a user-supplied key. No Groq request was sent.
+
+The implementation added `reelstudio/alignment.py`, `reelstudio/timeline.py`, `reelstudio/editing.py` and `reelstudio/edit_render.py`, plus `tests/test_alignment.py` and `tests/test_editing.py`. It updated the CLI, ASS caption engine, README, product specification and artifact contracts. The job binds word timing to the request and recording, stores raw transcription and diagnostics, and invalidates the timeline and previews when alignment changes. The timeline fills actual narration time using eligible reviewed shot ranges, preserves source clocks and action framing, and supports explicitly licensed ambience. Final-test encodes require a hash-bound preview review and produce a development output. Preview and final-test caches reuse verified media.
+
+| Command or check | Observed result |
+|---|---|
+| `python -m unittest discover -s tests -p test_alignment.py -v` | 14/14 passed. Known Arabic tokens, spelling and punctuation, missing words, material mismatches, invalid/overlapping bounds, segment-quality flags, stale recording binding, recoverable state publication and cached evidence. Groq request, authentication and limit handling used mocks. |
+| `python -m unittest discover -s tests -p test_editing.py -v` | 5/5 passed. Arabic order and active-word intervals, two lines, safe positioning, crop protection, gap/overlap rejection, native offset cuts, ambience routing, and a CLI run through both profiles with a final review receipt, stale review rejection and cache hits. Synthetic rights records and media were confined to isolated tests. |
+| `python -m unittest discover -s tests -v` | Final run passed 89/89 in 42.583 seconds, with no skips. |
+| `python -m unittest discover -s tests -p test_media_slice.py -v` | The media agent observed 10/10 pass for the preceding single-clip render interface. |
+| `python -m reelstudio doctor` | FFmpeg and FFprobe n9.1, libx264 and AAC, libass complex shaping with HarfBuzz and FriBidi, and Noto Sans Arabic Bold. |
+| `PYTHONPATH=. python /tmp/phase06-edit.FHALsg/check-final.py /tmp/phase06-edit.FHALsg` and FFprobe and decoded media checks | The media agent rendered both synthetic profiles and observed a final cache hit. The final MP4 had 1080×1920 H.264/yuv420p, SAR 1:1, 62 frames at 30 fps and mono 48 kHz AAC. Video was 2.067 s and audio was 2.034 s. Decoded peak was −18.8 dBFS. Frame review showed shaped two-line Arabic, stable punctuation and numeral order, changing emphasis and shifted caption positions across the red-to-blue cut. Decoded 660 Hz fixture narration stayed present on both cuts. The 220 Hz fixture ambience appeared only on the cut enabled for the mix. |
+| `python -m reelstudio align --help`, `python -m reelstudio timeline --help`, `python -m reelstudio render --help` and `python -m reelstudio resume phase03-old-faithful` | Exit 0. The live job is still at the authorized footage gate. The session had no Groq key or active live narration. |
+| `git diff --check` and `git check-ignore workspace/jobs/demo/alignment.json workspace/jobs/demo/renders/synthetic/final-test.mp4 workspace/jobs/demo/preview.json` | Diff check passed and all three job artifact probes matched. |
+
+Native delegation used the repository `backend` role (configured GPT-6.2 Sol / medium) for Arabic matching, provider implementation and tests, and the `media` role (configured GPT-6.2 Sol / medium) for FFmpeg, captions and synthetic media checks. The main session implemented timeline selection, state and CLI integration, preview approvals, acceptance tests, documentation and final verification. Model and effort are configured role values. Runtime execution metadata was unavailable separately. No sequential fallback was needed.
+
+Live acceptance is pending. The render tests used generated footage and tones, and they establish neither spoken Arabic recognition quality nor real-footage visual or listening approval. The next real job needs an authorized clip and a matching Arabic WAV. Align it with reviewed word timings or explicitly enable Groq with the key in the process environment. The planner may reject short or insufficient reviewed ranges and caption/action collisions that require a revised shot or crop. Voice and ambience use fixed gain, with automatic encoded peak and duration checks. Actual intelligibility and action coverage require preview review.
+
+**Next prompt** `prompts/dev/07-integrated-qa.txt`.
 
 ## Handoff template (append/update after each task)
 - Phase and status (passed, partial/blocked, pending):

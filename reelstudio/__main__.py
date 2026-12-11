@@ -5,12 +5,15 @@ import json
 from pathlib import Path
 import shutil
 import sys
+from .alignment import align_job, published_alignment
+from .editing import published_preview, render_job
 from .footage_index import build_index
 from .jobs import JobError, job_dir, job_lock, load_state, new_job, next_gate, safe_child
 from .media import media_capabilities, probe_media, render_media
 from .script_planning import prepare_script, published_script
 from .shots import REVIEW_ACTION, import_shots, index_footage, search_shots
 from .sourcing import import_input, sourcing_limits, validate_input, verify_published
+from .timeline import published_timeline, timeline_job
 from .voice import import_voice, read_request, request_voice
 
 def parser() -> argparse.ArgumentParser:
@@ -65,6 +68,20 @@ def parser() -> argparse.ArgumentParser:
     search.add_argument("--asset-id")
     search.add_argument("--evidence-key", help="Index key of a referenced contact sheet")
     search.add_argument("--review", choices=("all", "pending", "reviewed"), default="reviewed")
+    align = cmds.add_parser("align", help="Import reviewed Arabic word timings or request optional Groq transcription")
+    align.add_argument("job_id")
+    alignment_input = align.add_mutually_exclusive_group()
+    alignment_input.add_argument("--groq", action="store_true", help="Send the active WAV to Groq for word timing")
+    alignment_input.add_argument("--review", type=Path, help="Reviewed word timing file bound to the current WAV")
+    timeline = cmds.add_parser("timeline", help="Plan actual cuts and captions from reviewed footage and aligned speech")
+    timeline.add_argument("job_id")
+    timeline.add_argument("--options", type=Path, help="Reviewed action boxes, ambience choices and duration exception")
+    edit = cmds.add_parser("render", help="Render the committed timeline")
+    edit.add_argument("job_id")
+    profile = edit.add_mutually_exclusive_group(required=True)
+    profile.add_argument("--preview", action="store_true")
+    profile.add_argument("--final-test", action="store_true")
+    edit.add_argument("--review", type=Path, help="Passed review of the current preview, required for final-test")
     probe = cmds.add_parser("probe-media", help="Inspect a local clip with FFprobe")
     probe.add_argument("clip", type=Path)
     render = cmds.add_parser("render-media", help="Render a development preview or final-profile test")
@@ -108,6 +125,9 @@ def main(argv: list[str] | None = None) -> int:
                     result = load_state(root)
                     verify_published(root, result)
                     published_script(root, result)
+                    published_alignment(root, result)
+                    published_timeline(root, result)
+                    published_preview(root, result)
                 result["next_gate"] = next_gate(result)
                 if args.command == "resume" and result["next_gate"] == "import_voice":
                     result["request"] = read_request(root, result["request_id"])
@@ -122,6 +142,12 @@ def main(argv: list[str] | None = None) -> int:
                     result["action"] = f"Run index-footage on an installed asset. {REVIEW_ACTION}"
                 elif args.command == "resume" and result["next_gate"] == "script":
                     result["action"] = "Review the current claims and contact sheets, then run prepare-script with the script manifest."
+                elif args.command == "resume" and result["next_gate"] == "align":
+                    result["action"] = "Run align with a reviewed word timing file or opt in to Groq transcription."
+                elif args.command == "resume" and result["next_gate"] == "timeline":
+                    result["action"] = "Run timeline against the active alignment and review its selected cuts."
+                elif args.command == "resume" and result["next_gate"] == "preview":
+                    result["action"] = "Run render --preview, then inspect and listen to the output."
                 elif args.command == "resume" and result["next_gate"]:
                     result["action"] = "This gate requires a later development phase."
             elif args.command == "request-voice":
@@ -134,6 +160,14 @@ def main(argv: list[str] | None = None) -> int:
                 result = import_shots(root, args.manifest)
             elif args.command == "prepare-script":
                 result = prepare_script(root, args.manifest)
+            elif args.command == "align":
+                alignment = align_job(root, groq=args.groq, review=args.review)
+                result = {"artifact": "alignment.json", "words": len(alignment["tokens"]),
+                          "duration_ms": alignment["duration_ms"], "method": alignment["provenance"]["method"]}
+            elif args.command == "timeline":
+                result = timeline_job(root, args.options)
+            elif args.command == "render":
+                result = render_job(root, profile="preview" if args.preview else "final-test", review=args.review)
             elif args.command == "search-shots":
                 result = search_shots(root, action=args.action, asset_id=args.asset_id,
                                       evidence_key=args.evidence_key, review=args.review)

@@ -100,6 +100,25 @@ Candidates are ranked by score, then reviewed-shot confidence and shot ID. Beats
 
 The manual request uses the exact `script.txt` and `voice-style.txt` contents. Preparation commits the plan and request together, and `resume` can restore the visible script files from the committed snapshot. Revised research, reviewed shots or prepared script invalidate the dependent voice state. Revised styles go through `prepare-script`. The request fingerprint binds the exact wording, style and prepared plan digest, and old requests and recordings remain available for audit.
 
+## Phase 06 alignment and editing
+
+`align JOB --review MANIFEST` imports word timing reviewed against the active WAV. The schema 1 manifest includes `request_id`, `voice_sha256`, `reviewer`, `notes`, and `words`. Each word contains the actual spoken `text`, `start_ms` inclusive and `end_ms` exclusive. Copy the request ID and WAV hash from the current job state. Keep words in order and attach punctuation to adjacent words. An optional `asr_input_digest` binds the corrections to a saved Groq attempt from the same audio and request. Material script changes require preparing and recording the revised script.
+
+`align JOB --groq` explicitly uploads the active WAV (up to 25 MB) to the Groq transcription endpoint with Arabic word and segment timing requested. Pass the API key through the private `GROQ_API_KEY` environment variable. The request sends the recording and transcription settings. The response, timestamps, matching diagnostics and settings are cached privately by input binding. Groq supplies segment quality metrics and word times. Each word's confidence is null when the provider supplies no word confidence. Missing or low segment metrics, invalid timing and unmatched words block acceptance and preserve evidence for review. Without options, `align JOB` reopens the current accepted result. [Groq speech-to-text API](https://console.groq.com/docs/speech-to-text)
+
+`timeline JOB` requires a committed production script, current reviewed shots, and accepted word timing. It measures whole milliseconds from the WAV, uses the next beat's first word as each beat transition, and covers the leading and trailing pauses with those beats' reviewed shots. The planner allocates non-repeated ranges at source speed from candidates scored 2 or 3. Cuts carry the first video frame's native PTS and time base, range evidence, stream indices, crop, and any source-audio treatment. If coverage or framing fails, revise the relevant reviewed ranges or edit options. Caption groups preserve word order and timing, use up to five words and two lines, and choose center placement or a nearby safe position. A word interval shorter than one output frame can appear in the group without a visible individual highlight.
+
+`timeline JOB --options MANIFEST` saves schema 1 edit options with these optional fields.
+
+| Field | Contents |
+|---|---|
+| `duration_review` | Review note required for actual narration outside 25–45 seconds. |
+| `shots` | Object keyed by reviewed shot ID. Each entry can contain an `action_box` and an `ambience` Boolean. |
+| `action_box` | Normalized `[left, top, right, bottom]` bounds in the displayed source before cropping. Enclose the action across the cut. The crop preserves the box and the caption position avoids its vertical band. If absent, check the chosen crop and caption position in the preview. |
+| `ambience` | True only for reviewed source audio with `same_license` clearance. The mixer attenuates and fades this bed under the voice. Source audio is otherwise muted. |
+
+`render JOB --preview` emits a 540×960 preview and a hash-bound `preview.json` receipt. `render JOB --final-test --review MANIFEST` requires a schema 1 file with `timeline_sha256`, `preview_sha256`, `reviewer`, `visual_passed: true`, `audio_passed: true`, `visual_notes` and `audio_notes`. Use the hashes printed by the preview command. Review actual action, crop, RTL and highlight timing at representative frames, including cut boundaries, and listen to the audio. A successful final-test render is a 1080×1920 development output with a receipt that binds its hash to the accepted preview review. Both profiles check H.264/yuv420p, frame count at 30 fps, mono AAC, duration and decoded audio peak. Encodes are cached by timeline, tools, font and profile. Replacements to upstream inputs invalidate dependent state. Phase 07 owns production QC and export.
+
 ## Gates
 - Claims must be traceable to source IDs, especially cultural beliefs and causal claims; reject unsupported or contradicted claims. Prefer official/local sources plus independent corroboration for surprising claims where possible. Distinguish evidence from description and uncertainty.
 - Shot/cut/claim IDs resolve; source time bounds and output coverage are valid, no negative, inverted or accidental out-of-range times, no unintended gap or overlap; output duration follows actual voice and explicit tail policy. Asset rights and hashes validated at timeline and export gates.

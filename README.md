@@ -89,6 +89,22 @@ python -m reelstudio import-voice JOB /path/to/voiceover.wav --request-id REQUES
 
 Inspect `script.json` for the selected scene ranges. Its estimated timing is provisional until alignment. The same job directory holds `script.txt` and `voice-style.txt`. Use the request ID printed by `prepare-script` or `resume`. If the script or style needs a revision, update the input manifest and run `prepare-script` again before generating the recording.
 
+## Align narration and render
+
+Use a reviewed word timing file with the imported PCM WAV. Check each word against the audio and keep timings in integer milliseconds from the start of the recording. The [Phase 06 contracts](docs/CONTRACTS.md#phase-06-alignment-and-editing) describe the timing, framing and preview review files.
+
+```sh
+python -m reelstudio align JOB --review /path/to/word-timings.json
+python -m reelstudio timeline JOB
+python -m reelstudio render JOB --preview
+# Inspect the rendered hook, payoff, shot boundaries and word highlights, and listen to the narration.
+python -m reelstudio render JOB --final-test --review /path/to/preview-review.json
+```
+
+For automatic timing, use `python -m reelstudio align JOB --groq` with `GROQ_API_KEY` set privately in that process's environment. This explicitly sends the active WAV to Groq. ReelStudio sends the recording and transcription settings, keeps the response in the private workspace, and reuses it for the same recording and request. Review flagged or missing words before proceeding. The offline reviewed timing route uses Python alone. No local model installation, GPU, or API key is required for that route. [Groq transcription documentation](https://console.groq.com/docs/speech-to-text)
+
+Use `timeline --options /path/to/timeline-options.json` to record action boxes, opt in to explicitly licensed ambience per shot, or approve a duration outside the target. Both preview and final-test outputs go under the job's `renders/` directory. A changed script, recording, alignment or timeline requires a fresh preview review. Phase 07 owns production quality approval and export.
+
 ## GitHub setup
 
 Unzip, open a terminal in `fact-reels-studio/`, then:
