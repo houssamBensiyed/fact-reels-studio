@@ -221,8 +221,10 @@ def prepare_script(root: Path, path: Path) -> dict:
         updated = record_step(state, "script", digest(json_bytes(payload)), fingerprint, VERSION)
         updated, request = stage_voice_request(root, updated, spoken_text(plan), plan["voice_style"], fingerprint)
         blocker = state["blocker"]
-        if blocker and blocker["step"] in ("research", "footage", "shots"):
-            updated = {**updated, "blocker": blocker}
+        if blocker and blocker["step"] != "script":
+            step = blocker["step"]
+            if step not in state["steps"] or step in updated["steps"]:
+                updated = {**updated, "blocker": blocker}
         elif updated["blocker"] and updated["blocker"]["step"] == "script":
             updated = {**updated, "blocker": None}
         if updated != state:

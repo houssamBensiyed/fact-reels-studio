@@ -308,7 +308,7 @@ def import_voice(root: Path, source: Path, expected_request_id: str | None = Non
             source_hash = digest(original)
             previous = state["steps"].get("import_voice")
             if previous and previous["input_digest"] == source_hash:
-                if state["blocker"] is not None:
+                if state["blocker"] and state["blocker"]["step"] == "import_voice":
                     save_state(root, {**state, "blocker": None})
                 return state["voice"]
             data, tool_version = MANUAL.prepare_audio(original, source.suffix.lower())
@@ -316,7 +316,8 @@ def import_voice(root: Path, source: Path, expected_request_id: str | None = Non
         except (JobError, OSError) as exc:
             error = exc if isinstance(exc, VoiceInputError) else VoiceInputError(str(exc))
             blocker = {"step": "import_voice", "code": error.code, "message": str(error), "action": error.action}
-            if state["blocker"] != blocker:
+            current = state["blocker"]
+            if current is None or (current["step"] == "import_voice" and current != blocker):
                 save_state(root, {**state, "blocker": blocker})
             raise JobError(f"{error} {error.action}") from exc
         sha256 = digest(data)
@@ -331,6 +332,11 @@ def import_voice(root: Path, source: Path, expected_request_id: str | None = Non
             atomic_bytes(target, data)
         metadata = {**info, "request_id": request_id, "sha256": sha256,
                     "path": target.relative_to(root).as_posix(), "transcript_verified": False}
-        state = record_step(state, "import_voice", source_hash, sha256, tool_version)
-        save_state(root, {**state, "voice": metadata})
+        updated = record_step(state, "import_voice", source_hash, sha256, tool_version)
+        blocker = state["blocker"]
+        if blocker and blocker["step"] != "import_voice":
+            step = blocker["step"]
+            if step not in state["steps"] or step in updated["steps"]:
+                updated = {**updated, "blocker": blocker}
+        save_state(root, {**updated, "voice": metadata})
         return metadata

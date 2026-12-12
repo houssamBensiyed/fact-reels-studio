@@ -241,6 +241,8 @@ def _compute_attempt(root: Path, binding: dict, request: dict, pcm: bytes,
                      duration: int, review: Path | None) -> dict:
     if review is not None:
         raw = load_json(review)
+        if raw.get("provenance", "real") != "real":
+            raise AlignmentError("Fixture timing reviews are ineligible for accepted alignment.")
         if (type(raw.get("schema_version")) is not int or raw["schema_version"] != 1
                 or any(raw.get(field) != binding[field] for field in ("request_id", "voice_sha256"))
                 or any(not isinstance(raw.get(field), str) or not raw[field].strip()

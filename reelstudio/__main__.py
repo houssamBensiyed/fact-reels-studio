@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 from .alignment import align_job, published_alignment
+from .delivery import QC_ACTION, export_job, published_export, published_qc, qc_job
 from .editing import published_preview, render_job
 from .footage_index import build_index
 from .jobs import JobError, job_dir, job_lock, load_state, new_job, next_gate, safe_child
@@ -82,6 +83,14 @@ def parser() -> argparse.ArgumentParser:
     profile.add_argument("--preview", action="store_true")
     profile.add_argument("--final-test", action="store_true")
     edit.add_argument("--review", type=Path, help="Passed review of the current preview, required for final-test")
+    qc = cmds.add_parser("qc", help="Record production QC for an inspected final-test render")
+    qc.add_argument("job_id")
+    qc.add_argument("--final-receipt", required=True, help="Job-relative review_receipt printed by render --final-test")
+    qc.add_argument("--review", required=True, type=Path, help="Final review bound to the current rendered media")
+    qc.add_argument("--metadata", required=True, type=Path, help="The title, description, hashtags and license inspected in review")
+    export = cmds.add_parser("export", help="Create a local delivery bundle after production QC")
+    export.add_argument("job_id")
+    export.add_argument("--metadata", required=True, type=Path, help="Reviewed title, description, hashtags and license")
     probe = cmds.add_parser("probe-media", help="Inspect a local clip with FFprobe")
     probe.add_argument("clip", type=Path)
     render = cmds.add_parser("render-media", help="Render a development preview or final-profile test")
@@ -128,8 +137,19 @@ def main(argv: list[str] | None = None) -> int:
                     published_alignment(root, result)
                     published_timeline(root, result)
                     published_preview(root, result)
+                    published_qc(root, result)
+                    delivery = published_export(root, result)
                 result["next_gate"] = next_gate(result)
-                if args.command == "resume" and result["next_gate"] == "import_voice":
+                blocker = result["blocker"]
+                if delivery and not blocker and result["next_gate"] is None:
+                    result["export_directory"] = delivery["directory"]
+                if (args.command == "resume" and blocker
+                        and (blocker["step"] in result["steps"] or blocker["step"] == result["next_gate"])):
+                    result["next_gate"] = blocker["step"]
+                    result["action"] = blocker["action"]
+                    if blocker["step"] == "import_voice":
+                        result["request"] = read_request(root, result["request_id"])
+                elif args.command == "resume" and result["next_gate"] == "import_voice":
                     result["request"] = read_request(root, result["request_id"])
                     result["action"] = "Record the script with the supplied style, then import audio with --request-id."
                 elif args.command == "resume" and result["next_gate"] == "request_voice":
@@ -137,7 +157,12 @@ def main(argv: list[str] | None = None) -> int:
                 elif args.command == "resume" and result["next_gate"] == "research":
                     result["action"] = "Run research with a reviewed research manifest."
                 elif args.command == "resume" and result["next_gate"] == "footage":
-                    result["action"] = "Record candidates with discover-footage, then use import-footage with authorized local files."
+                    candidate_path = safe_child(root, "footage/candidates.json")
+                    if candidate_path.is_file():
+                        result["candidates"] = candidate_path.relative_to(root).as_posix()
+                        result["action"] = "Use the saved candidates and run import-footage with authorized local files."
+                    else:
+                        result["action"] = "Record candidates with discover-footage, then use import-footage with authorized local files."
                 elif args.command == "resume" and result["next_gate"] == "shots":
                     result["action"] = f"Run index-footage on an installed asset. {REVIEW_ACTION}"
                 elif args.command == "resume" and result["next_gate"] == "script":
@@ -148,8 +173,10 @@ def main(argv: list[str] | None = None) -> int:
                     result["action"] = "Run timeline against the active alignment and review its selected cuts."
                 elif args.command == "resume" and result["next_gate"] == "preview":
                     result["action"] = "Run render --preview, then inspect and listen to the output."
-                elif args.command == "resume" and result["next_gate"]:
-                    result["action"] = "This gate requires a later development phase."
+                elif args.command == "resume" and result["next_gate"] == "qc":
+                    result["action"] = QC_ACTION
+                elif args.command == "resume" and result["next_gate"] == "export":
+                    result["action"] = "Run export with reviewed title, description, hashtags and applicable license."
             elif args.command == "request-voice":
                 result = request_voice(root, args.script, args.style)
             elif args.command == "import-voice":
@@ -168,6 +195,10 @@ def main(argv: list[str] | None = None) -> int:
                 result = timeline_job(root, args.options)
             elif args.command == "render":
                 result = render_job(root, profile="preview" if args.preview else "final-test", review=args.review)
+            elif args.command == "qc":
+                result = qc_job(root, args.final_receipt, args.review, args.metadata)
+            elif args.command == "export":
+                result = export_job(root, args.metadata)
             elif args.command == "search-shots":
                 result = search_shots(root, action=args.action, asset_id=args.asset_id,
                                       evidence_key=args.evidence_key, review=args.review)

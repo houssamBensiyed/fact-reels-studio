@@ -9,8 +9,9 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from reelstudio import captions, jobs, timeline
+from reelstudio import captions, delivery, jobs, timeline
 from reelstudio.__main__ import main
 from reelstudio.edit_render import render_timeline
 from reelstudio.footage_index import _decode_times
@@ -19,6 +20,19 @@ from test_sourcing import footage_fixture, research_fixture
 
 
 class EditingTests(unittest.TestCase):
+    def test_delivery_requires_matching_share_alike_metadata(self):
+        with TemporaryDirectory(prefix="phase07-metadata-fixture-") as directory:
+            path = Path(directory) / "metadata.json"
+            payload = {"schema_version": 1, "title": "Fixture", "description": "Rights fixture",
+                       "hashtags": ["#fixture"]}
+            jobs.atomic_json(path, payload)
+            with self.assertRaisesRegex(jobs.JobError, "CC-BY-SA-3.0 is required"):
+                delivery._checked_metadata(path, "CC-BY-SA-3.0")
+            jobs.atomic_json(path, payload | {"license": "CC-BY-SA-3.0"})
+            metadata, checksum = delivery._checked_metadata(path, "CC-BY-SA-3.0")
+            self.assertEqual(metadata["license_url"], "https://creativecommons.org/licenses/by-sa/3.0/")
+            self.assertEqual(checksum, jobs.digest(path.read_bytes()))
+
     def test_cut_validation_rejects_gap_overlap_wrong_speed_and_bounds(self):
         cut = {"start_ms": 0, "end_ms": 100, "source_start_ms": 50, "source_end_ms": 150}
         second = {"start_ms": 100, "end_ms": 200, "source_start_ms": 0, "source_end_ms": 100}
@@ -110,13 +124,12 @@ class EditingTests(unittest.TestCase):
             for start in (9600, 57600):
                 self.assertGreater(amplitude(660, start), 2800)
 
-    def test_phase06_cli_renders_both_profiles_and_rejects_stale_review(self):
+    def test_integrated_cli_renders_and_exports_only_through_checked_gates(self):
         directory = TemporaryDirectory(prefix="phase06-editing-fixture-")
         self.addCleanup(directory.cleanup)
         base = Path(directory.name)
         workspace = base / "workspace"
         job = "fixture-only"
-        root = jobs.new_job(workspace, job, mode="production")
         clip = base / "synthetic-source.mp4"
         audio = base / "synthetic-tone.wav"
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=0x406080:s=96x160:r=8:d=40",
@@ -138,8 +151,16 @@ class EditingTests(unittest.TestCase):
 
         # Fictional grant and observations in this isolated test exercise production state
         # wiring. The clip and recording are generated and never used for a release.
+        run("new", "--production")
+        root = jobs.job_dir(workspace, job)
+        self.assertEqual(run("resume")["next_gate"], "research")
+        self.assertIn("Fixtures", run("research", write("fixture-research.json", research_fixture()), status=1))
         run("research", write("fictional-research.json", research_fixture() | {"provenance": "real"}))
-        run("import-footage", write("fictional-rights.json", footage_fixture(clip) | {"provenance": "real"}))
+        footage = footage_fixture(clip) | {"provenance": "real"}
+        discovery = {key: footage[key] for key in ("schema_version", "provenance", "candidates")}
+        run("discover-footage", write("fixture-discovery.json", discovery))
+        self.assertEqual(run("resume")["candidates"], "footage/candidates.json")
+        run("import-footage", write("fictional-rights.json", footage))
         index = run("index-footage", "asset-a")
         labels, beats, words = [], [], []
         lines = ("شفت هاللون؟", "الحين صار واضح.", "تغير اللون فجأة.", "وش اللي صار؟")
@@ -163,9 +184,15 @@ class EditingTests(unittest.TestCase):
             "voice_style": "Fixture only", "beats": beats, "target_duration_ms": 32000,
         }))["request"]
         request_id = request["request_id"]
+        waiting = run("resume")
+        self.assertEqual(waiting["next_gate"], "import_voice")
+        self.assertEqual(waiting["request"], request)
+        self.assertIn("stale", run("import-voice", audio, "--request-id", "0" * 64, status=1))
         imported = run("import-voice", audio, "--request-id", request_id)
         review = {"schema_version": 1, "request_id": request_id, "voice_sha256": imported["sha256"],
                   "reviewer": "Fixture test", "notes": "Artificial timing data for generated audio", "words": words}
+        self.assertIn("Fixture timing", run("align", "--review", write(
+            "marked-fixture-timing.json", review | {"provenance": "fixture"}), status=1))
         run("align", "--review", write("fixture-alignment.json", review))
         self.assertIn("duration review", run("timeline", status=1))
         options = {"schema_version": 1, "duration_review": "Short synthetic test fixture.",
@@ -200,10 +227,79 @@ class EditingTests(unittest.TestCase):
         self.assertEqual(receipt["output_sha256"], final["output_sha256"])
         self.assertTrue(run("render", "--final-test", "--review", valid)["cache_hit"])
 
+        metadata = {"schema_version": 1, "title": "Fixture only", "description": "Synthetic test.",
+                    "hashtags": ["#fixture"]}
+        metadata_path = write("fixture-metadata.json", metadata)
+        final_review = {"schema_version": 1, "provenance": "real", "reviewer": "Fixture reviewer",
+                        "timeline_sha256": plan["sha256"], "preview_sha256": preview["output_sha256"],
+                        "metadata_sha256": jobs.digest(metadata_path.read_bytes()),
+                        "final_sha256": final["output_sha256"], "checks": {
+                            area: {"passed": True, "notes": f"Simulated {area} review for test only."}
+                            for area in ("facts", "rights", "visual", "audio", "originality", "metadata")}}
+        qc_input = write("fixture-final-review.json", final_review)
+        qc_args = ("qc", "--metadata", metadata_path, "--final-receipt", final["review_receipt"], "--review")
+        self.assertIn("before export", run("export", "--metadata", metadata_path, status=1))
+        self.assertFalse((root / "export").exists())
+        self.assertIn("review_receipt", run("qc", "--metadata", metadata_path, "--final-receipt",
+                                           "../outside.json", "--review", qc_input, status=1))
+        self.assertIn("real provenance", run(*qc_args, write(
+            "marked-fixture-review.json", final_review | {"provenance": "fixture"}), status=1))
+        self.assertIn("stale", run(*qc_args, write(
+            "stale-final-review.json", final_review | {"final_sha256": "0" * 64}), status=1))
+        failed_review = write("failed-final-review.json", final_review | {
+            "checks": final_review["checks"] | {"visual": {"passed": False, "notes": "Fixture obstructed"}}
+        })
+        self.assertIn("visual review must pass", run(*qc_args, failed_review, status=1))
+        report = run(*qc_args, qc_input)
+        self.assertEqual(report["status"], "qc_passed")
+        self.assertTrue(run(*qc_args, qc_input)["cache_hit"])
+        self.assertEqual(run("resume")["next_gate"], "export")
+        changed_metadata = write("unreviewed-title.json", metadata | {"title": "Unreviewed fixture title"})
+        self.assertIn("differs from the reviewed file", run("export", "--metadata", changed_metadata, status=1))
+        too_many = write("too-many-tags.json", metadata | {"hashtags": [f"#fixture{i}" for i in range(6)]})
+        self.assertIn("five distinct", run("export", "--metadata", too_many, status=1))
+        run("import-voice", audio, "--request-id", request_id)
+        self.assertEqual(run("resume")["blocker"]["step"], "export")
+        self.assertIn("visual review must pass", run(*qc_args, failed_review, status=1))
+        self.assertEqual(run("resume")["blocker"]["step"], "qc")
+        self.assertIn("Resolve the qc blocker", run("export", "--metadata", metadata_path, status=1))
+        run(*qc_args, qc_input)
+        with patch("reelstudio.delivery.save_result", side_effect=OSError("fixture interrupted commit")):
+            self.assertIn("interrupted commit", run("export", "--metadata", metadata_path, status=1))
+        self.assertNotIn("export", jobs.load_state(root)["steps"])
+        exported = run("export", "--metadata", metadata_path)
+        self.assertTrue(exported["cache_hit"])
+        self.assertFalse(exported["published"])
+        bundle = root / exported["directory"]
+        self.assertEqual(set(exported["files"]), {"final.mp4", "metadata.json", "credits.json", "sources.json", "qc.json"})
+        for name, checksum in exported["files"].items():
+            self.assertEqual(jobs.digest((bundle / name).read_bytes()), checksum)
+        self.assertEqual(jobs.load_json(bundle / "sources.json")["claims"][0]["id"], "mock-claim")
+        self.assertEqual(jobs.load_json(bundle / "credits.json")["assets"][0]["source_audio"], "excluded")
+        self.assertEqual(run("resume")["export_directory"], exported["directory"])
+        self.assertTrue(run("export", "--metadata", metadata_path)["cache_hit"])
+        (bundle / "metadata.json").write_text("tampered fixture", encoding="utf-8")
+        self.assertIn("checksum mismatch", run("resume", status=1))
+        jobs.atomic_json(bundle / "metadata.json", metadata)
+        self.assertEqual(run("resume")["status"], "exported")
+
+        refused_review = write("refused-preview.json", checks | {"visual_passed": False})
+        self.assertIn("must pass", run("render", "--final-test", "--review", refused_review, status=1))
+        self.assertEqual(run("resume")["next_gate"], "qc")
+        self.assertIn("no longer current", run(*qc_args, qc_input, status=1))
+        self.assertIn("Fixtures", run("research", base / "fixture-research.json", status=1))
+        run("research", base / "fictional-research.json")
+        self.assertEqual(run("resume")["blocker"]["step"], "qc")
+        self.assertIn("Resolve the qc blocker", run("export", "--metadata", metadata_path, status=1))
+        self.assertTrue(run("render", "--final-test", "--review", valid)["cache_hit"])
+        run(*qc_args, qc_input)
+        self.assertTrue(run("export", "--metadata", metadata_path)["cache_hit"])
+
         # A revised alignment invalidates both dependent steps and the preview approval.
         review["words"][0]["start_ms"] += 10
         run("align", "--review", write("fixture-alignment.json", review))
         self.assertEqual(run("resume")["next_gate"], "timeline")
+        self.assertNotIn("export_directory", run("resume"))
         self.assertIn("Plan the current timeline", run("render", "--preview", status=1))
         run("timeline", "--options", write("fixture-options.json", options))
         run("render", "--preview")

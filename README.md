@@ -103,7 +103,24 @@ python -m reelstudio render JOB --final-test --review /path/to/preview-review.js
 
 For automatic timing, use `python -m reelstudio align JOB --groq` with `GROQ_API_KEY` set privately in that process's environment. This explicitly sends the active WAV to Groq. ReelStudio sends the recording and transcription settings, keeps the response in the private workspace, and reuses it for the same recording and request. Review flagged or missing words before proceeding. The offline reviewed timing route uses Python alone. No local model installation, GPU, or API key is required for that route. [Groq transcription documentation](https://console.groq.com/docs/speech-to-text)
 
-Use `timeline --options /path/to/timeline-options.json` to record action boxes, opt in to explicitly licensed ambience per shot, or approve a duration outside the target. Both preview and final-test outputs go under the job's `renders/` directory. A changed script, recording, alignment or timeline requires a fresh preview review. Phase 07 owns production quality approval and export.
+Use `timeline --options /path/to/timeline-options.json` to record action boxes, opt in to explicitly licensed ambience per shot, or approve a duration outside the target. Both preview and final-test outputs go under the job's `renders/` directory. A changed script, recording, alignment or timeline requires a fresh preview review.
+
+## Review and export
+
+Inspect the final-test video and listen to the full narration. Check exact spoken claims against the saved evidence, confirm the footage and audio permissions, and review the title, description and hashtags for relevance. Inspect the hook, payoff, cuts, Arabic letter shapes, safe placement and active-word timing. Use the preview and final-test outputs from the same current timeline.
+
+Prepare a schema 1 metadata JSON file with `title`, `description`, and an array of up to five `hashtags` including the leading `#`. For ShareAlike footage include the required derivative `license`, such as `CC-BY-SA-3.0`. Compute the exact file hash with `sha256sum /path/to/metadata.json`.
+
+The separate final review JSON uses schema 1 and `provenance: "real"`. Include `reviewer`, `timeline_sha256`, `preview_sha256`, `final_sha256`, and `metadata_sha256`. The first three hashes come from the timeline, preview and final-test commands. The `checks` object has `facts`, `rights`, `visual`, `audio`, `originality` and `metadata` entries, each with `passed` and specific `notes` from the review.
+
+```sh
+python -m reelstudio qc JOB --final-receipt JOB_RELATIVE_REVIEW_RECEIPT \
+  --review /path/to/final-review.json --metadata /path/to/metadata.json
+python -m reelstudio export JOB --metadata /path/to/metadata.json
+python -m reelstudio resume JOB
+```
+
+Use the exact `review_receipt` printed by `render --final-test`. Export verifies the current QC and reviewed inputs before publishing a local directory under `workspace/jobs/JOB/export/`. The directory contains `final.mp4`, metadata, credits, sources and QC. A repeated command verifies and reuses the bundle. Publication to a platform is a separate action.
 
 ## GitHub setup
 

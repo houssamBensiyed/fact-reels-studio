@@ -476,7 +476,8 @@ def import_input(root: Path, kind: str, path: Path, limits: dict) -> dict:
         except (JobError, OSError, UnicodeError) as exc:
             code = "discovery_input" if kind == "discovery" else "sourcing_input"
             blocker = {"step": step, "code": code, "message": str(exc), "action": ACTIONS[step]}
-            if state["blocker"] != blocker:
+            current = state["blocker"]
+            if current is None or (current["step"] == step and current != blocker):
                 save_state(root, {**state, "blocker": blocker})
             raise JobError(f"{exc} {ACTIONS[step]}") from exc
 

@@ -12,7 +12,7 @@ This file is the source of truth for phase handoff. Update only with observed ev
 | 04 Footage intelligence | Implemented / live gate blocked | 12/12 focused and 58/58 full-suite tests passed. Base and refined synthetic sheets were inspected. The real-clip smoke requires an authorized local asset. |
 | 05 Script and scene planning | Passed offline / live sample pending | 12/12 focused and 70/70 full-suite tests passed. Verified a 35-second Arabic fixture plan and manual handoff. The Old Faithful job still needs authorized, reviewed footage. |
 | 06 Alignment and final editing | Implemented / live gate pending | 89/89 full-suite tests passed. Both FFmpeg profiles verified with generated fixtures. Live Arabic recognition and real-reel review remain pending. |
-| 07 Integrated QA / MVP | Pending | |
+| 07 Integrated QA / MVP | Implemented / live gate blocked | 6/6 focused and 90/90 full-suite tests passed. The offline fixture exercised QC, local export and recovery. The Old Faithful job needs an authorized local clip. |
 | 08 Browser voice (optional) | Optional / pending | Manual provider remains default |
 | 09 Batch / hardening | Pending | |
 
@@ -172,6 +172,27 @@ Native delegation used the repository `backend` role (configured GPT-6.2 Sol / m
 Live acceptance is pending. The render tests used generated footage and tones, and they establish neither spoken Arabic recognition quality nor real-footage visual or listening approval. The next real job needs an authorized clip and a matching Arabic WAV. Align it with reviewed word timings or explicitly enable Groq with the key in the process environment. The planner may reject short or insufficient reviewed ranges and caption/action collisions that require a revised shot or crop. Voice and ambience use fixed gain, with automatic encoded peak and duration checks. Actual intelligibility and action coverage require preview review.
 
 **Next prompt** `prompts/dev/07-integrated-qa.txt`.
+
+## Phase 07 handoff, 2026-12-12
+
+Phase 07 implementation and offline QA passed on `main` in the working tree. The real-reel acceptance gate remains blocked. The phase added `reelstudio/delivery.py` and updated `reelstudio/__main__.py`, `reelstudio/alignment.py`, `reelstudio/editing.py`, `reelstudio/script_planning.py`, `reelstudio/sourcing.py`, `reelstudio/voice.py`, `tests/test_editing.py`, `README.md`, `docs/CONTRACTS.md` and this status.
+
+Resume checks current artifacts and gives explicit handoffs. QC binds the preview, final encode and exact metadata file to a recorded review of facts, rights, video, audio, originality and metadata. It checks used-asset hashes and grants, speech alignment, final stream properties and the decoded peak recorded by the renderer. Export stages a checksum-addressed local directory with the reel, metadata, credits, claim sources and QC. A retry verifies and adopts a completed bundle left behind by an interrupted state commit. Revised or rejected current approval requires renewed QC. Previous bundles remain available on disk for audit. Export has no platform publication step.
+
+| Command or check | Observed result |
+|---|---|
+| `python -m unittest discover -s tests -v` | Before changes, 89/89 passed in 56.313 seconds. After changes, 90/90 passed in 53.381 seconds, with no skips. |
+| `python -m unittest discover -s tests -p test_editing.py -v` | 6/6 passed in 21.654 seconds. The generated fixture used the CLI from discovery through voice handoff, alignment, both renders, QC and local export. Negative gates covered stale requests and reviews, declared fixtures, failed approvals, receipt traversal, changed metadata, ShareAlike terms and damaged bundles. An injected state-commit failure verified adoption of the previously staged bundle. |
+| `python -m reelstudio doctor`, `python -m reelstudio qc --help` and `python -m reelstudio export --help` | Exit 0. FFmpeg and FFprobe n9.1, libx264, AAC, libass complex shaping and Noto Sans Arabic Bold were available. |
+| Retained temporary fixture from `test_integrated_cli_renders_and_exports_only_through_checked_gates`, inspected with FFprobe, FFmpeg frame extraction and PCM decoding | 540×960 preview and 1080×1920 final, both H.264/yuv420p at 30 fps with 97 frames and mono 48 kHz AAC. Video duration was 3.233333 seconds and audio duration 3.230000 seconds. Visual inspection of frames 0, 8, 12, 31, 54 and 79 showed joined Arabic, correct reading order, safe positions and changing word highlights. Decoded tones measured 659.8 Hz with a −19.65 dBFS sample peak on both profiles. The fixture contains artificial timing, simulated grants and a generated tone. Speech intelligibility and actual-footage review remain live gates. |
+| `python -m reelstudio resume phase03-old-faithful` | Exit 0. The job remains `researched` with a persisted `authorized_asset_required` blocker at `footage`. Verified research and candidate metadata were reused. No voice request exists because shot review and script preparation require the footage. |
+| `git diff --check` and `git check-ignore workspace/jobs/phase03-old-faithful/state.json workspace/jobs/fixture/export/example/final.mp4 workspace/jobs/fixture/export/example/metadata.json` | Diff check passed and all three job artifact paths are ignored. |
+
+Native delegation used one read-only repository `reviewer` role with its configured GPT-6.2 Sol / high settings. The runtime exposed the role and did not separately report execution metadata. Review reproduced blocker loss on sourcing retries and after failed QC, obsolete approvals surviving rejected preview review, export metadata changing after review, and acceptance of declared fixture timing. It also found insufficient receipt field validation. The main session fixed each case and the reviewer rechecked the fixes, including the QC failure that had followed a later export blocker. The reviewer ran the final 6-test focused suite and observed 6/6 pass. No delegation fallback was needed.
+
+The saved Commons candidate is listed at 134 seconds, exceeding the 120-second indexing limit. Supply an authorized excerpt within that limit or another rights-cleared Old Faithful clip, with its provenance and any ShareAlike terms accepted. The real recording, semantic and visual review, and finished production reel remain unverified. Human attestations determine the authenticity of media and evidence. Hashes detect changes to reviewed artifacts and cannot independently determine whether an operator's description is truthful.
+
+**Next prompt** `prompts/production/produce-reel.txt` for the live Phase 07 run once footage is available. After the exact manual voice handoff and WAV import, use `prompts/production/resume-reel.txt`. Phase 08 is optional. Phase 07 needs its real-reel gate before proceeding to `prompts/dev/09-batch-hardening.txt`.
 
 ## Handoff template (append/update after each task)
 - Phase and status (passed, partial/blocked, pending):
