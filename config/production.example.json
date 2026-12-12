@@ -22,7 +22,6 @@
   "voice_provider": "manual",
   "allow_paid_providers": false,
   "browser_enabled": false,
-  "require_rights_clearance": true,
   "auto_publish": false,
   "limits": {
     "topics": 3,
@@ -34,11 +33,8 @@
   },
   "require_explicit_language": true,
   "channel_profiles": "config/channels",
-  "rights_policy": {
-    "allow_reviewed_copyright_exceptions": true,
-    "require_lawful_acquisition": true,
-    "require_specific_human_review_for_exception": true,
-    "automatic_exception_approval": false
+  "footage_policy": {
+    "footage_origins": ["tiktok", "youtube"]
   },
   "batch": {
     "max_target_count": 10000,

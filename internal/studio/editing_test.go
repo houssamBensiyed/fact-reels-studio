@@ -83,8 +83,20 @@ func TestEditingTimelineFixture(t *testing.T) {
 	for _, x := range r.SourceCoverageMS {
 		n += x
 	}
-	if n != v.DurationMS || !strings.Contains(r.Scope, "not copyright clearance") {
+	if n != v.DurationMS || !strings.Contains(r.Scope, "Structural timing and declared provenance") {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestEditingTimelineWithoutRightsMetadata(t *testing.T) {
+	c, v := editFixture(t)
+	for i := range v.Assets {
+		v.Assets[i].RightsRef = ""
+	}
+	v.Cuts[0].SourceAudio = "cleared_ambience"
+	v.Cuts[0].AudioRightsRef = ""
+	if report := ValidateEditingTimeline(c, v); !report.Valid {
+		t.Fatalf("optional legacy metadata was required: %v", report.Errors)
 	}
 }
 
@@ -103,10 +115,12 @@ func TestEditingTimelineRejectsDefects(t *testing.T) {
 		{"speed change", "source/output lengths differ", func(v *EditingTimeline) { v.Cuts[0].SourceOutMS = 3000 }},
 		{"missing asset", "unknown asset", func(v *EditingTimeline) { v.Cuts[0].AssetID = "missing" }},
 		{"missing commentary", "missing observed shot", func(v *EditingTimeline) { v.Cuts[0].BeatIDs = nil }},
-		{"missing rights ref", "missing declared source", func(v *EditingTimeline) { v.Assets[0].RightsRef = "" }},
+		{"missing post", "missing declared source", func(v *EditingTimeline) { v.Assets[0].SourceRef = "" }},
+		{"missing author", "missing declared source", func(v *EditingTimeline) { v.Assets[0].Author = "" }},
+		{"missing media hash", "missing declared source", func(v *EditingTimeline) { v.Assets[0].SHA256 = "" }},
 		{"unknown audio", "source audio must be", func(v *EditingTimeline) { v.Cuts[0].SourceAudio = "original" }},
-		{"ambience without reference", "separate audio rights reference", func(v *EditingTimeline) { v.Cuts[0].SourceAudio = "cleared_ambience" }},
 		{"unmarked fixture", "must be real footage", func(v *EditingTimeline) { v.FixtureOnly = false }},
+		{"real asset in fixture", "require only synthetic fixture assets", func(v *EditingTimeline) { v.Assets[0].Kind = "real" }},
 		{"unknown schema", "unsupported editing timeline version", func(v *EditingTimeline) { v.SchemaVersion = 99 }},
 		{"duplicate asset", "duplicate asset", func(v *EditingTimeline) { v.Assets = append(v.Assets, v.Assets[0]) }},
 		{"same bytes renamed source", "identical asset bytes", func(v *EditingTimeline) { v.Assets[1].SHA256 = v.Assets[0].SHA256 }},

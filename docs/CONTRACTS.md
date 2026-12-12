@@ -1,36 +1,56 @@
-# Artifact and workflow contracts
+# Build an edit plan
 
-Production data lives under ignored `workspace/jobs/<job_id>/` and `workspace/batches/<batch_id>/`, not tracked in Git. Every artifact is UTF-8 JSON or text unless specified. Store paths relative to the job root; reject unsafe paths, symlink escapes, unsupported media and oversized downloads. Use atomic writes and a per-job lock before mutating a job in production; never rely on concurrently editing shared JSON. Schema changes must be versioned and migrated or fail clearly. The starter implements manual voice, batch manifests and deterministic editing timing/provenance validation; the following is the target contract for phases 01-07.
+Work inside `workspace/jobs/<job-id>/`. Keep the local clips, captions and JSON files in that folder. Paths inside a preview plan are relative to the job folder.
 
-## State and invalidation
-`state.json`: schema_version, job_id, immutable channel profile snapshot (including locale), status, active request_id, input/output hashes, completed step records, blocker, updated_at. Starter states `draft`, `awaiting_voice`, `voice_ready`. Target ordered states: draft -> researched -> footage_ready -> script_ready -> awaiting_voice -> voice_ready -> aligned -> timeline_ready -> preview_ready -> qc_passed -> exported. `blocked` should be a recorded reason on the last stable state (not a false success). `resume` selects next incomplete gate and skips unchanged completed steps. Each step declares dependencies, input digest, output digest, tool/model version (when known), status and error. A different language requires a new job; a profile edit affects new jobs only. New script/style invalidates voice and all downstream steps; new audio invalidates alignment and later; new footage invalidates dependent shot/timeline/render/QC; a changed claim invalidates affected script. Snapshot/hash the effective editing policy per job/batch; a change invalidates timeline and dependent renders/QC. A versioned voice request and audio bound to that request are retained for audit; stale audio cannot be silently reused. Starter permits manual demo voice requests before research; production orchestration must enforce gates.
+## 1. Review the clips against the narration
 
-## Batch manifest (starter + target runner)
-`workspace/batches/<batch_id>/batch.json` stores schema version, ID, requested target count, optional topic, creation time and full immutable channel snapshot. Starter commands `batch-new ID --language CODE --count N [--channel ID] [--topic TEXT]`, `batch-job ID --index N` and `batch-status ID` persist the manifest, create/reopen numbered slots on demand and summarize current draft/voice states. Stable slot job IDs use `batch-<batch_id>-<six_digit_index>`; job states record batch_id/batch_index. Starter has no production scheduler, export status or locks; Phase 01 adds locks, Phase 09 adds full queue state, blockers, attempt budgets, export checks, grouped handoffs and resume. Batch completion must count only distinct valid final exports, not allocated jobs. See docs/BATCHES.md.
+Run `inspect-footage` for each shot you want to use. Open the contact sheet and play the muted preview when you need to see the motion. Describe what actually happens in the shot.
 
-## Artifacts (target)
+Save `scene-matches.json` with `schema_version` set to `2`, the active `request_id`, the imported WAV's `voice_sha256` (the `sha256` value from import), and `reviewed_by`. Add three lists:
 
-| File | Minimum data |
-|---|---|
-| `research.json` | topic_id, title, search terms by language, claims[] with id/text/status/source_ids, uncertainty; sources[] with id,url,title,publisher,date if known, retrieved_at, supporting passage paraphrase |
-| `footage/manifest.json` | assets[] with id, source_url, author, title, rights basis (owned, license, permission, public domain, potential/reviewed copyright exception), evidence URL/private record, applicable scope/jurisdiction, acquisition method and authority, attribution, audio clearance, exact intended excerpts and commentary, use-specific review status/decision and rationale for exceptions (see docs/RIGHTS.md), local file, sha256, original_source_id, verified source_offset_ms, technical metadata |
-| `footage/shots.json` | shot_id, asset_id, start_ms, end_ms (exclusive), observed actions, frame references, confidence/review status, crop/focal hints; no inferred action presented as observed |
-| `script.json` | locale, channel_id, narration style/dialect, target duration, beats[] with id, exact text, claim_ids, eligible_shot_ids, role (hook/context/process/payoff) |
-| `voice/<request_id>/request.json` | exact script/style, channel_id, locale, request_id, expected input, provider; `voiceover.wav` (PCM) plus hash/duration in state; starter filename is `request.json` |
-| `voice/<request_id>/gemini-attempt.json` | optional v1 API attempt checkpoint, including request ID, channel, locale, model, voice, attempt number, status and sanitized blocker; written before submission |
-| `alignment.json` | audio hash, transcript, detected/expected locale, tokens[] with text/start_ms/end_ms/confidence or review flag, mismatch spans, language, tool version |
-| `timeline.json` | version 1 editing fields per docs/EDITING.md (implemented), duration_ms, fixture_only, original source IDs/offsets/asset hashes, ordered cuts[] with source/output half-open ms ranges, observed shot and narration beat links, source audio and rights references; Phase 06 adds fps, canvas, crop and gain, caption cues, audio reference and policy hash |
-| `qc.json` | result, check IDs, observed metrics, severity, visual/manual review evidence, blockers, tested artifact hashes |
-| `output/<channel_id>/<job_id>/` (target) | final.mp4, localized metadata.json (title, description, hashtags <=5), credits.json (rights and attribution), qc.json |
+| List | Fields |
+| --- | --- |
+| `beats` | `id`, exact script `text`, and `start_ms` and `end_ms` in the spoken audio. Keep the beats in script order. |
+| `shots` | `id`, `asset_id`, video `sha256`, `start_ms` and `end_ms` from the inspection receipt, an `observation`, and `visual_review` pointing to `visual-review/<shot-id>.json`. |
+| `matches` | `beat_id`, `shot_id`, source `start_ms` and `end_ms`, `status` set to `"approved"`, and a `visual_reason` explaining how the shot illustrates the beat. |
 
-## Gates
-- Claims must be traceable to source IDs, especially cultural beliefs and causal claims; reject unsupported or contradicted claims. Prefer official/local sources plus independent corroboration for surprising claims where possible. Distinguish evidence from description and uncertainty.
-- Shot/cut/claim IDs resolve; source time bounds and output coverage are valid, no negative, inverted or accidental out-of-range times, no unintended gap or overlap; output duration follows actual voice and explicit tail policy. Asset rights and hashes validated at timeline and export gates. Enforce the configured 2-4-second cut bounds and check original-source range repetition/near-contiguous cosmetic cuts using the implemented editing validator. A structural pass is not proof of actual media, rights or visual relevance.
-- Caption groups preserve actual spoken language and token order; all cues bounded by alignment and output duration; no overlapping conflicting groups; no clipping or reversed glyphs. Low-confidence spans require review rather than manufactured timestamps.
-- Inputs have explicit provenance. Source or author names, credits and license conditions remain attached to derivatives. Never call potential fair use or unknown rights licensed/approved. Revalidate exact edit and use-specific review scope before export. Tests may use marked synthetic fixtures, never a real production export.
+Reinspect the shot if you change the source or its reviewed range. Check that the action still fits inside the vertical crop.
 
-## Target CLI
-`doctor`, `new`, `status`, `request-voice`, `import-voice`, `batch-new`, `batch-job`, `batch-status`, `plan-cuts --duration-ms N`, `validate-timeline FILE` exist in starter. Add or extend these without breaking basic usage: `research`, `import-footage`, `index-footage`, `prepare-script`, `align`, `timeline`, `render --preview`, `qc`, `export`, `resume` and a Phase 09 resumable batch runner. `new ID --language CODE [--channel ID]` requires language and snapshots its validated profile. Commands accept explicit job IDs, return meaningful exit statuses, and print compact status summaries. Model-facing research and script steps can be artifact import/validation commands operated by Codex, not new API calls. Keep local operations separately callable and testable.
+## 2. Lay out the cuts
 
-## Shared cache (Phase 09 target)
-`workspace/shared/topics/<topic_id>/` holds verified research, rights/provenance manifests and content-hashed assets/shot indexes. Include source dates, rights scope, tool versions and asset hashes in cache keys and revalidate permissions before each export. Keep language-specific scripts, voice requests, alignment, timelines, metadata and QA in job directories. Do not mutate an existing job locale to create a translation.
+Use [the timeline example](../examples/timeline-fixture.json) as a field reference. For real footage, set `fixture_only` to `false` and each asset's `kind` to `"real"`. The defaults are a 30–45 second reel and 2–4 second cuts.
+
+- At the top level, set `schema_version: 1`, `duration_ms` from the imported WAV, and list your `assets` and `cuts`.
+- For each asset, fill in `id`, `source_ref` (original TikTok or YouTube post URL), `author`, local file `sha256`, and local video `duration_ms`. Use the same `original_source_id` across copies or extracts of the same recording. Set `source_offset_ms` to the time in the original recording where the local file begins.
+- For each cut, fill in `asset_id`, `shot_id`, `beat_ids`, `visual_reason`, `source_in_ms`, `source_out_ms`, `output_in_ms`, and `output_out_ms`. Set `source_audio` to `"muted"`. Include every spoken beat overlapping the cut, in order. The shot and its match must cover the cut's full source interval.
+
+Each range includes its start time and excludes its end time. The cuts must cover the full output with no gaps or overlaps. Source and output lengths must agree for each cut. Avoid repeated source ranges.
+
+```sh
+./studio validate-timeline workspace/jobs/first-reel/timeline.json
+```
+
+For a different duration or cut policy, copy [the settings file](../config/production.example.json) within `config/` and pass `--config config/my-edit.json` before the command. Use the same config for planning, validation and rendering.
+
+## 3. Add captions and render
+
+Create a timed ASS captions file in the job folder. Save `preview.json` with these fields:
+
+| Field | What to put there |
+| --- | --- |
+| `schema_version` | `1` |
+| `request_id` | The active narration request ID |
+| `timeline` | Path to the timeline JSON |
+| `scene_matches` | Path to the scene review JSON |
+| `captions` | Path to the timed ASS file |
+| `assets` | Map of asset IDs to local video paths, such as `{"reef": "footage/reef.mp4"}` |
+| `focus` | One crop point per cut, in cut order. Each point has integer `x` and `y` from 0 to 1000. Use `{"x": 500, "y": 500}` for the center. |
+| `audio` | Optional list of music and sound effect cues. |
+
+Each audio cue includes a local `path`, `start_ms` in the reel, `source_ms` in the audio file, `length_ms`, and `gain_db` between −60 and −10. Set `fade_in_ms` and `fade_out_ms` if you want fades.
+
+```sh
+./studio render-preview first-reel --plan preview.json --output output/my-reel.mp4
+```
+
+Watch the result and listen to the mix. Check the action under each line, the readability of the captions, and the music level under the narration.

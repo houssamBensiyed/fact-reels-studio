@@ -1,4 +1,4 @@
-name: Go and Docker starter checks
+name: Go and Docker checks
 on:
   push:
   pull_request:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.5'
-          cache: false # Starter has no external Go modules or go.sum.
+          cache: false # No external Go modules or go.sum.
       - run: go test -v ./...
       - run: go vet ./...
   container:

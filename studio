@@ -24,6 +24,12 @@ case "${1:-}" in
   generate-voice)
     exec docker compose run --rm -T --no-deps -e GEMINI_API_KEY studio "$@"
     ;;
+  tiktok-list)
+    exec docker compose run --rm -T --no-deps -e TIKTOK_ACCESS_TOKEN studio "$@"
+    ;;
+  apify-discover)
+    exec docker compose run --rm -T --no-deps -e APIFY_TOKEN -e APIFY_DISCOVERY_TASK_ID studio "$@"
+    ;;
   *)
     exec docker compose run --rm -T --no-deps studio "$@"
     ;;

@@ -1,0 +1,9 @@
+{
+  "actorSpecification": 1,
+  "name": "fact-reels-discovery",
+  "title": "Fact Reels Studio video discovery",
+  "version": "0.1",
+  "buildTag": "latest",
+  "dockerContextDir": "..",
+  "dockerfile": "../Dockerfile"
+}

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 
 	"fact-reels-studio/internal/studio"
 )
@@ -24,12 +25,35 @@ func run(args []string, out io.Writer) error {
 	}
 	args = global.Args()
 	if len(args) == 0 {
-		return errors.New("usage: reelstudio [--workspace DIR] doctor | new ID --language CODE [--channel ID] | batch-new ID --language CODE --count N [--channel ID] [--topic TEXT] | batch-job ID --index N | batch-status ID | status ID | request-voice ID --script FILE [--style FILE] | import-voice ID AUDIO [--request-id ID] | generate-voice ID --provider gemini-api --request-id ID [--confirm-free-tier | --allow-paid] | plan-cuts --duration-ms N | validate-timeline FILE")
+		return errors.New("usage: reelstudio [--workspace DIR] doctor | apify-discover --platform PLATFORM --query PHRASE | tiktok-list [--limit N] [--match PHRASE] | new ID --language CODE [--channel ID] | batch-new ID --language CODE --count N [--channel ID] [--topic TEXT] | batch-job ID --index N | batch-status ID | status ID | request-voice ID --script FILE [--style FILE] | import-voice ID AUDIO [--request-id ID] | generate-voice ID --provider gemini-api --request-id ID [--confirm-free-tier | --allow-paid] | plan-cuts --duration-ms N | validate-timeline FILE | inspect-footage ID --input FILE --shot ID --start-ms N --end-ms N | render-preview ID --plan FILE --output FILE [--full-size]")
 	}
 	var result any
 	var err error
 	cmd := args[0]
-	if cmd == "doctor" {
+	if cmd == "apify-discover" {
+		f := flag.NewFlagSet(cmd, flag.ContinueOnError)
+		f.SetOutput(io.Discard)
+		query := f.String("query", "", "describe the visible action to find")
+		platform := f.String("platform", "", "tiktok or youtube")
+		limit := f.Int("limit", 10, "maximum candidates")
+		if e := f.Parse(args[1:]); e != nil || f.NArg() != 0 || strings.TrimSpace(*query) == "" || *platform == "" {
+			return errors.New("usage: apify-discover --platform tiktok|youtube --query PHRASE [--limit N]")
+		}
+		result, err = studio.DiscoverApifyFootage(*query, *platform, *limit)
+	} else if cmd == "tiktok-list" {
+		f := flag.NewFlagSet(cmd, flag.ContinueOnError)
+		f.SetOutput(io.Discard)
+		limit := f.Int("limit", 10, "number of recent videos from the authorized creator, 1–20")
+		match := f.String("match", "", "case-insensitive phrase in the returned titles or descriptions")
+		if e := f.Parse(args[1:]); e != nil || f.NArg() != 0 {
+			return errors.New("usage: tiktok-list [--limit N] [--match PHRASE]")
+		}
+		videos, e := studio.ListTikTokVideos(*limit)
+		if e != nil {
+			return e
+		}
+		result = matchTikTokVideos(videos, *match)
+	} else if cmd == "doctor" {
 		if len(args) != 1 {
 			return errors.New("doctor takes no arguments")
 		}
@@ -134,12 +158,37 @@ func run(args []string, out io.Writer) error {
 				return e
 			}
 			result, err = studio.NewJob(*workspace, id, profile)
-		case "status", "request-voice", "import-voice", "generate-voice":
+		case "status", "request-voice", "import-voice", "generate-voice", "render-preview", "inspect-footage":
 			root, e := studio.JobDir(*workspace, id)
 			if e != nil {
 				return e
 			}
 			switch cmd {
+			case "inspect-footage":
+				f := flag.NewFlagSet(cmd, flag.ContinueOnError)
+				f.SetOutput(io.Discard)
+				input := f.String("input", "", "video path relative to the job")
+				shot := f.String("shot", "", "unique visual review ID")
+				start := f.Int64("start-ms", 0, "first source millisecond")
+				end := f.Int64("end-ms", 0, "exclusive source end millisecond")
+				if e := f.Parse(rest); e != nil || f.NArg() != 0 || *input == "" || *shot == "" || *end <= *start {
+					return errors.New("inspect-footage requires --input FILE --shot ID --start-ms N --end-ms N")
+				}
+				result, err = studio.InspectFootage(root, *input, *shot, *start, *end)
+			case "render-preview":
+				f := flag.NewFlagSet(cmd, flag.ContinueOnError)
+				f.SetOutput(io.Discard)
+				plan := f.String("plan", "", "preview plan relative to job directory")
+				output := f.String("output", "", "new preview MP4 path")
+				fullSize := f.Bool("full-size", false, "render 1080x1920 instead of 540x960")
+				if e := f.Parse(rest); e != nil || *plan == "" || *output == "" || f.NArg() != 0 {
+					return errors.New("render-preview requires --plan FILE and --output FILE")
+				}
+				edit, e := studio.LoadEditConfig(*config)
+				if e != nil {
+					return e
+				}
+				result, err = studio.RenderPreview(root, edit, *plan, *output, *fullSize)
 			case "status":
 				if len(rest) != 0 {
 					return errors.New("status takes only job ID")
@@ -203,6 +252,20 @@ func run(args []string, out io.Writer) error {
 	enc.SetEscapeHTML(false)
 	return enc.Encode(result)
 }
+func matchTikTokVideos(videos []studio.TikTokVideo, phrase string) []studio.TikTokVideo {
+	phrase = strings.ToLower(strings.TrimSpace(phrase))
+	matched := make([]studio.TikTokVideo, 0, len(videos))
+	for _, video := range videos {
+		if video.IsAIGC != nil && *video.IsAIGC {
+			continue
+		}
+		if strings.Contains(strings.ToLower(video.Title), phrase) || strings.Contains(strings.ToLower(video.Description), phrase) {
+			matched = append(matched, video)
+		}
+	}
+	return matched
+}
+
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "ERROR:", err)

@@ -63,7 +63,7 @@ type CutWindow struct {
 
 // PlanCutWindows gives a balanced initial timing grid with no undersized tail.
 // Phase 06 must adapt the windows to observed actions and aligned narration;
-// these windows are not a selected or rights-reviewed footage timeline.
+// these windows do not select footage.
 func PlanCutWindows(c EditConfig, durationMS int64) ([]CutWindow, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
@@ -115,8 +115,8 @@ type TimelineAsset struct {
 	Author           string `json:"author"`
 	SHA256           string `json:"sha256"`
 	DurationMS       int64  `json:"duration_ms"`
-	RightsRef        string `json:"rights_ref"`
-	Kind             string `json:"kind"` // real or fixture
+	RightsRef        string `json:"rights_ref,omitempty"` // optional legacy metadata
+	Kind             string `json:"kind"`                 // real or fixture
 }
 
 type TimelineCut struct {
@@ -128,8 +128,8 @@ type TimelineCut struct {
 	SourceOutMS    int64    `json:"source_out_ms"`
 	OutputInMS     int64    `json:"output_in_ms"`
 	OutputOutMS    int64    `json:"output_out_ms"`
-	SourceAudio    string   `json:"source_audio"` // muted or cleared_ambience
-	AudioRightsRef string   `json:"audio_rights_ref,omitempty"`
+	SourceAudio    string   `json:"source_audio"`               // muted or cleared_ambience
+	AudioRightsRef string   `json:"audio_rights_ref,omitempty"` // optional legacy metadata
 }
 
 type EditingTimeline struct {
@@ -158,11 +158,10 @@ func LoadEditingTimeline(path string) (EditingTimeline, error) {
 }
 
 // ValidateEditingTimeline is a deterministic timing/provenance-structure check.
-// It is deliberately not a rights, factual, caption, media, or final QC gate.
-// The later production pipeline must verify actual assets, source IDs and
-// offsets, exact rights reviews and beat/shot IDs against their manifests.
+// The production pipeline verifies actual assets, source IDs, offsets, and
+// beat/shot IDs against the corresponding media and review artifacts.
 func ValidateEditingTimeline(c EditConfig, t EditingTimeline) TimelineReport {
-	r := TimelineReport{FixtureOnly: t.FixtureOnly, CutCount: len(t.Cuts), SourceCoverageMS: map[string]int64{}, Errors: []string{}, Warnings: []string{}, Scope: "Timing and declared provenance only; not copyright clearance, media verification, or export approval."}
+	r := TimelineReport{FixtureOnly: t.FixtureOnly, CutCount: len(t.Cuts), SourceCoverageMS: map[string]int64{}, Errors: []string{}, Warnings: []string{}, Scope: "Structural timing and declared provenance validation."}
 	fail := func(format string, args ...any) { r.Errors = append(r.Errors, fmt.Sprintf(format, args...)) }
 	if err := c.Validate(); err != nil {
 		fail("config: %v", err)
@@ -193,11 +192,13 @@ func ValidateEditingTimeline(c EditConfig, t EditingTimeline) TimelineReport {
 		if _, ok := assets[a.ID]; ok {
 			fail("duplicate asset %q", a.ID)
 		}
-		if a.Kind != "real" && !(t.FixtureOnly && a.Kind == "fixture") {
+		if t.FixtureOnly && a.Kind != "fixture" {
+			fail("asset %q: fixture timelines require only synthetic fixture assets", a.ID)
+		} else if !t.FixtureOnly && a.Kind != "real" {
 			fail("asset %q must be real footage (fixtures only in marked tests)", a.ID)
 		}
-		if strings.TrimSpace(a.SourceRef) == "" || strings.TrimSpace(a.Author) == "" || strings.TrimSpace(a.RightsRef) == "" || !requestIDPattern.MatchString(a.SHA256) {
-			fail("asset %q missing declared source, author, rights reference, or SHA-256", a.ID)
+		if strings.TrimSpace(a.SourceRef) == "" || strings.TrimSpace(a.Author) == "" || !requestIDPattern.MatchString(a.SHA256) {
+			fail("asset %q missing declared source, author, or SHA-256", a.ID)
 		}
 		if a.DurationMS <= 0 || a.DurationMS > maxSourceMS || a.SourceOffsetMS < 0 || a.SourceOffsetMS > maxSourceMS-a.DurationMS {
 			fail("asset %q invalid original/source duration", a.ID)
@@ -255,13 +256,9 @@ func ValidateEditingTimeline(c EditConfig, t EditingTimeline) TimelineReport {
 			usedShots[key] = true
 		}
 		switch cut.SourceAudio {
-		case "muted":
-		case "cleared_ambience":
-			if strings.TrimSpace(cut.AudioRightsRef) == "" {
-				fail("cut %d: ambience requires a separate audio rights reference", index)
-			}
+		case "muted", "cleared_ambience":
 		default:
-			fail("cut %d: source audio must be muted or explicitly cleared ambience", index)
+			fail("cut %d: source audio must be muted or declared as ambience", index)
 		}
 		a, ok := assets[cut.AssetID]
 		if !ok {
@@ -323,7 +320,7 @@ func ValidateEditingTimeline(c EditConfig, t EditingTimeline) TimelineReport {
 	}
 	r.OriginalSourceCount = len(spans)
 	if p.PreferMultipleSources && r.OriginalSourceCount < 2 {
-		r.Warnings = append(r.Warnings, "Only one declared original recording; prefer independent relevant sources when available and review cumulative use. Not a rights decision.")
+		r.Warnings = append(r.Warnings, "Only one declared original recording; prefer independent relevant sources when available and review cumulative use.")
 	}
 	if short > 0 {
 		r.Warnings = append(r.Warnings, fmt.Sprintf("%d cuts below preferred %dms; allowed within hard bounds, verify pacing", short, p.PreferredMinClipMS))

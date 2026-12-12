@@ -7,7 +7,27 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"fact-reels-studio/internal/studio"
 )
+
+func TestTikTokDiscoveryFiltersCandidateMetadata(t *testing.T) {
+	tagged := true
+	videos := []studio.TikTokVideo{
+		{ID: "1", Title: "Coral reef"},
+		{ID: "2", Description: "Reef close-up", IsAIGC: &tagged},
+		{ID: "3", Description: "Underwater reef"},
+		{ID: "4", Title: "Beach"},
+	}
+	got := matchTikTokVideos(videos, "  REEF  ")
+	if len(got) != 2 || got[0].ID != "1" || got[1].ID != "3" {
+		t.Fatalf("unexpected candidates: %+v", got)
+	}
+	t.Setenv("TIKTOK_ACCESS_TOKEN", "")
+	if err := run([]string{"tiktok-list", "--match", "reef"}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "TIKTOK_ACCESS_TOKEN") {
+		t.Fatalf("expected missing token gate, got %v", err)
+	}
+}
 
 func TestCLIGeminiVoiceRequiresOptIn(t *testing.T) {
 	t.Setenv("GEMINI_API_KEY", "")
