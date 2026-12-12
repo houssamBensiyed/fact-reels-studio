@@ -83,7 +83,3 @@ Open the MP4 in `output/`. Add `--full-size` to render at 1080 × 1920. Use a ne
 | Run the checks | `./studio dev go test ./...` |
 
 Batch commands keep track of jobs and narration. You still build and render each edit.
-
-## Python version
-
-The original Arabic workflow lives in [python/](python). Run it from that folder to use its own settings and workspace. [Python quick start](python/README.md)
