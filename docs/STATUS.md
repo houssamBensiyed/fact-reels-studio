@@ -1,0 +1,59 @@
+# Development status
+
+This file is the source of truth for phase handoff. Update only with observed evidence, not promises.
+
+| Phase | Status | Evidence |
+|---|---|---|
+| Starter | Supplied | Compiled Go CLI, five channel templates, immutable job/batch language profiles, persistent 1-10000-slot batch manifests, stable owned slot IDs and manual WAV handoff. 24 top-level Go tests passed (plus language subtests), including allocation of all 270 draft slots, idempotency, collisions, immutable profiles, correct voice progress and CLI language inheritance; go vet and separate-process German/Arabic synthetic WAV + 270-slot smoke checks passed locally. TOML/JSON parsed. These are starter persistence/fixture checks, not real reel exports. Docker/Compose and native Codex delegation remain unavailable/unverified here; Phase 00 checks them. Full rights manifests/review gates, production scheduler, rendering, shared cache, live research, ASR and browser voice remain phase deliverables. |
+| Short-cut editing starter update | Supplied | Go timing planner and declared-provenance timeline validator, default 30-45s total and 2-4s shots preferring 3-4s. 31 top-level Go tests (including 22 editing defect subtests) passed; planner checked all 15,001 integer-ms durations in range. `go vet ./...` and separate-process synthetic voice/batch/editing CLI smoke tests passed. Docker build now copies config/examples required by tests; Docker/native Codex execution still unverified. Shot selection, actual media/rights verification, policy snapshots and integration/rendering remain phase deliverables; this structural gate alone is not export approval. See docs/EDITING.md. |
+| 00 Bootstrap | Pending | Verify actual Codex environment and agent loading |
+| 01 Foundation | Pending | |
+| 02 Media vertical slice | Pending | |
+| 03 Facts and sourcing | Pending | |
+| 04 Footage intelligence | Pending | |
+| 05 Script and scene planning | Pending | |
+| 06 Alignment and final editing | Pending | |
+| 07 Integrated QA / MVP | Pending | |
+| 08 Browser voice (optional) | Stopped by request | User selected the separate Gemini API voice extension. The browser adapter and its acceptance gates remain unrun. |
+| Gemini API voice extension | Implemented; live synthesis verified for the English demo | The user authorized API generation. One Gemini 3.8 Flash-Lite TTS call returned PCM WAV and reached `voice_ready`. A rerun returned the cached WAV with no API key. Offline tests cover request integrity, saved attempts and manual fallback. |
+| 09 Batch / hardening | Pending | |
+
+## Phase 08 checkpoint (2026-12-12)
+
+- **Scope and changes:** Read `prompts/dev/08-browser-voice-optional.txt` and checked its manual voice prerequisite. Updated this status file only. The manual provider is the default. Phase 07 integrated QA remains pending.
+- **Official and browser evidence:** Google's [speech docs](https://aistudio.google.com/docs/speech-generation) link to Generate Speech and list the current Gemini 3.8 TTS models. The isolated in-app browser redirected Generate Speech to Google sign-in. The current signed-in model, voice, script, style, run and download controls were unavailable for inspection. The [Google Terms](https://policies.google.com/terms) require honoring machine-readable access rules. The [AI Studio robots file](https://aistudio.google.com/robots.txt) allows the public `/generate-speech` path and disallows `/prompts/` and `/rate-limit`. The signed-in route and applicable notices still need review. Google's [rate-limit docs](https://aistudio.google.com/docs/rate-limits) describe project API limits. Available quota and billing status for the signed-in Playground account were unverified.
+- **Docker:** `./studio dev go test -count=1 ./...` failed with permission denied on `/var/run/docker.sock` in both the sandboxed and escalated attempts.
+- **Host verification:** `GOCACHE=/tmp/fact-reels-go-cache go test -count=1 ./...` passed both packages. `GOCACHE=/tmp/fact-reels-go-cache go test -count=1 -run 'Voice|WAV' ./...` passed the focused studio tests and matched no CLI-package tests. `GOCACHE=/tmp/fact-reels-go-cache go vet ./...` passed.
+- **Manual baseline smoke:** `GOCACHE=/tmp/fact-reels-go-cache sh scripts/smoke.sh` passed. This exercised Arabic and German request creation and WAV import using synthetic silence, rejected a request ID from the wrong job/locale, and passed the included batch and timeline checks. This verifies the manual gateway with fixtures.
+- **Delegation:** Inspected `.codex/agents/` and checked native delegation availability. The main Codex session ran the sequential preflight and baseline verification. No worker was started because the gate for selector implementation was blocked. No worker model or effort was observed.
+- **Pending gates:** User-performed sign-in and any required consent in the isolated browser, then verify the signed-in controls and permitted use before implementation. Adapter code and the required mock selector, timeout, quota, authentication, consent, duplicate-submission and manual-fallback tests are pending. One live generation requires explicit permission and confirmed available quota. No generated audio was submitted or imported and no API credential was used.
+- **Resume prompt:** `prompts/dev/08-browser-voice-optional.txt`. **Next phase prompt after eligible predecessor gates:** `prompts/dev/09-batch-hardening.txt`.
+
+## Gemini API voice extension (2026-12-12)
+
+- **Scope:** The user stopped browser work and opted in to the separate Gemini API extension. The default remains the manual request and PCM WAV import. The extension adds `generate-voice` to the Go CLI and Docker launcher. It defaults to Gemini 3.8 Flash-Lite TTS and `Kore`, sends the request's exact script and style, uses a 60-second deadline, and binds the WAV import to the active request ID and snapshotted channel and locale. It leaves actual speech and transcript review pending.
+- **Persistence:** The voice gateway serializes job voice mutations and writes a versioned attempt checkpoint before submission. Cached audio is checked against the saved hash. Timeouts and ambiguous outcomes block resubmission. An explicit retry is available once after a definitive auth, permission, billing or quota rejection. The manual import remains available by request ID.
+- **Files:** `cmd/reelstudio/main.go`, `cmd/reelstudio/main_test.go`, `internal/studio/voice.go`, `internal/studio/voice_api.go`, `internal/studio/voice_api_test.go`, `internal/studio/gemini_tts.go`, `internal/studio/gemini_tts_test.go`, `studio`, `README.md`, `docs/CONTRACTS.md`, `docs/STATUS.md`.
+- **Delegation:** One native `backend` worker owned Gemini HTTP transport and transport tests. That role is configured for GPT-6.2 Sol / medium. The main integrated the voice gateway, CLI, tests and documentation. Docker tests fell back to the host because the Docker socket rejected access.
+- **Verification:** `./studio dev go test -count=1 ./...` failed with permission denied on `/var/run/docker.sock`. With `GOCACHE=/tmp/fact-reels-go-cache`, `go test -count=1 -run '^TestSynthesizeGemini' ./internal/studio`, `go test -count=1 -run 'Gemini|Voice|WAV' ./...`, `go test -count=1 ./...`, `go test -race -count=1 ./...`, `go vet ./...` and `sh scripts/smoke.sh` passed. `GOCACHE=/tmp/fact-reels-go-cache CGO_ENABLED=0 go build -trimpath -o /tmp/fact-reels-gemini-check ./cmd/reelstudio` and `sh -n studio` passed. The HTTP and gateway tests used mocked responses and synthetic WAVs. The manual smoke check exercised the Arabic and German fixture jobs.
+- **Initial live evidence:** An authenticated `GET /v1beta/models/gemini-3.8-flash-lite-tts` returned HTTP 200. Google lists free-tier input and output for this model. The key did not establish the project billing status. The later Apollo 15 demo records the authorized synthesis result. [Speech API](https://aistudio.google.com/docs/speech-generation) · [Model pricing](https://aistudio.google.com/docs/pricing#gemini-3.8-flash-lite-tts) · [Cloud Billing verification](https://docs.cloud.google.com/billing/docs/how-to/verify-billing-enabled)
+- **Next prompt after eligible predecessor gates:** `prompts/dev/09-batch-hardening.txt`. No Phase 09 work started.
+
+## English Apollo 15 demo (2026-12-12)
+
+- **Deliverables:** `output/demos/apollo15-english-demo.mp4` and `output/demos/apollo15-english-demo-credits.md`. The request, generated narration, script, cues, source hashes, rights evidence, edit plan and validation report are under `workspace/jobs/apollo15-technical-demo/`. These directories are ignored by Git. The only repository documentation edited for this run was `docs/STATUS.md`.
+- **Live voice:** The user explicitly requested the Gemini API. With the key in `GEMINI_API_KEY`, `generate-voice apollo15-technical-demo --provider gemini-api --request-id <active-id> --allow-paid` made one successful call to Gemini 3.8 Flash-Lite TTS with Kore. The CLI imported 37.010 s of 24 kHz mono 16-bit PCM and left the job in `voice_ready`. A repeat with `GEMINI_API_KEY` unset returned the same WAV hash and preserved attempt number 1. No browser was used and no billing-tier assertion was made.
+- **Edit:** `plan-cuts --duration-ms 37010` returned 11 initial windows. After choosing actual source excerpts and adjusting cuts around narration beats, `validate-timeline workspace/jobs/apollo15-technical-demo/demo/timeline.json` passed with 11 cuts across nine archival recording IDs. Three cuts were under the preferred 3 s and within the allowed 2–4 s. The sources and reuse basis are recorded in the credits and rights manifest. Source audio was muted.
+- **Playback:** The local `render-preview.py` FFmpeg runner assembled the verified cut timings and libass captions. The first attempts exposed a killed encode and timestamp resets between recordings. A uniform 30 fps video pipe produced the corrected MP4. `ffprobe` confirmed 1,110 H.264/yuv420p frames at 1080×1920 and 30 fps, with 48 kHz mono AAC. Both streams are 37.000 s. Caption cues were placed from measured speech pauses and the script. Formal word-level alignment and transcript review remain pending. This demo used an external runner and provides no Phase 07 production acceptance.
+- **Preview QC:** `python3 workspace/jobs/apollo15-technical-demo/demo/check-preview.py` passed a full FFmpeg decode, exact frame and stream checks, footage and narration hash checks, and black-frame detection. Measured audio was −16.5 LUFS integrated and −0.9 dBFS true peak. Inspected the opening frame and a contact sheet covering all 11 cuts for framing, readable captions and distinct visuals. Results are in `workspace/jobs/apollo15-technical-demo/demo/qc.json`.
+- **Tests, agents and phase:** `./studio dev go test -count=1 ./...` returned Docker socket permission denied. `GOCACHE=/tmp/fact-reels-go-cache go test -count=1 ./...` passed both packages, and `GOCACHE=/tmp/fact-reels-go-cache go build -o /tmp/fact-reels-demo-cli ./cmd/reelstudio` passed. The native `research` worker found and checked additional archive assets and facts. The native `media` worker wrote the standalone runner and passed a synthetic two-cut smoke test. Both roles were configured for GPT-6.2 Sol / medium. The main assembled the real-media demo, called the live API, and handled integration and preview QA. `prompts/dev/09-batch-hardening.txt` remains the recorded next prompt after predecessor gates. Phase 09 was not started.
+
+## Handoff template (append/update after each task)
+- Phase and status (passed, partial/blocked, pending):
+- Commit/branch or diff summary:
+- Decisions and deviations:
+- Actual agents/models/efforts observed; delegation fallback if any:
+- Commands executed and results:
+- Real versus mocked/fixture evidence:
+- Known bugs, blockers and user action needed:
+- Next prompt file:

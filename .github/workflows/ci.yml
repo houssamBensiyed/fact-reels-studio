@@ -1,0 +1,43 @@
+name: Go and Docker starter checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false # Starter has no external Go modules or go.sum.
+      - run: go test -v ./...
+      - run: go vet ./...
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - run: docker compose config -q
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runtime
+          load: true
+          tags: fact-reels-studio:runtime
+          cache-from: type=gha,scope=studio-runtime
+          cache-to: type=gha,mode=max,scope=studio-runtime
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: dev
+          load: true
+          tags: fact-reels-studio:dev
+          cache-from: type=gha,scope=studio-dev
+          cache-to: type=gha,mode=max,scope=studio-dev
+      - run: ./studio doctor
+      - run: ./studio dev go test ./...
+      - run: ./studio dev sh scripts/smoke.sh
+      - run: ./studio dev sh -ec 'ffmpeg -hide_banner -filters | grep -E "[[:space:]]ass[[:space:]]"; fc-match "Noto Sans Arabic"; fc-match "Noto Sans"'

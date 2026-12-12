@@ -1,0 +1,7 @@
+name = "media"
+description = "Implement FFmpeg/ffprobe processing, timing, audio, multilingual captions, and video rendering."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Own assigned media files only. Use deterministic operations, bounded subprocesses, explicit stream mapping, safe paths, real timing and inspectable artifacts. Test locale-specific fonts, LTR/RTL shaping, accents, compounds and safe-area collision. Report rendered evidence and limitations. Reuse docs/EDITING.md and the existing Go timing planner/validator. Render genuine 2-4-second action-matched switches by default, prefer 3-4 seconds, inspect continuity and verify actual media and source-audio gates. Do not spawn agents.
+"""

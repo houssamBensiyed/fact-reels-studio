@@ -1,0 +1,10 @@
+{
+  "id": "facts-en",
+  "locale": "en-US",
+  "direction": "ltr",
+  "narration_style": "Natural internationally understandable English; conversational and concise; avoid heavily regional slang.",
+  "voice_style": "Engaging neutral American English documentary narrator; crisp, curious and natural.",
+  "caption_font": "Noto Sans",
+  "caption_max_words": 5,
+  "metadata_style": "English title and description with relevant English hashtags."
+}

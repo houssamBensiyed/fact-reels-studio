@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "duration_ms": 36000,
+  "fixture_only": true,
+  "assets": [
+    {
+      "id": "fixture-1",
+      "original_source_id": "fixture-1-original",
+      "source_offset_ms": 0,
+      "source_ref": "fixture:fixture-1",
+      "author": "Synthetic test placeholder",
+      "sha256": "042896dc1966b8a6214e5383aba5b8b931cfa049d17aafa37eb8a77c859b95da",
+      "duration_ms": 60000,
+      "rights_ref": "fixture-only",
+      "kind": "fixture"
+    },
+    {
+      "id": "fixture-2",
+      "original_source_id": "fixture-2-original",
+      "source_offset_ms": 0,
+      "source_ref": "fixture:fixture-2",
+      "author": "Synthetic test placeholder",
+      "sha256": "dba0082ec68e72d47fa926dcc91fb9b00961ceb4342554a0c2aa567144a5a6d3",
+      "duration_ms": 60000,
+      "rights_ref": "fixture-only",
+      "kind": "fixture"
+    },
+    {
+      "id": "fixture-3",
+      "original_source_id": "fixture-3-original",
+      "source_offset_ms": 0,
+      "source_ref": "fixture:fixture-3",
+      "author": "Synthetic test placeholder",
+      "sha256": "dfd5922f5aa9441e95d21ed58bb9f2209a004912a1232e89f75f725bd37f3d4a",
+      "duration_ms": 60000,
+      "rights_ref": "fixture-only",
+      "kind": "fixture"
+    }
+  ],
+  "cuts": [
+    {
+      "asset_id": "fixture-1",
+      "shot_id": "fixture-shot-1",
+      "beat_ids": [
+        "fixture-beat-1"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 0,
+      "source_out_ms": 3600,
+      "output_in_ms": 0,
+      "output_out_ms": 3600,
+      "source_audio": "muted"
+    },
+    {
+      "asset_id": "fixture-2",
+      "shot_id": "fixture-shot-2",
+      "beat_ids": [
+        "fixture-beat-2"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 0,
+      "source_out_ms": 3600,
+      "output_in_ms": 3600,
+      "output_out_ms": 7200,
+      "source_audio": "muted"
+    },
+    {
+      "asset_id": "fixture-3",
+      "shot_id": "fixture-shot-3",
+      "beat_ids": [
+        "fixture-beat-3"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 0,
+      "source_out_ms": 3600,
+      "output_in_ms": 7200,
+      "output_out_ms": 10800,
+      "source_audio": "muted"
+    },
+    {
+      "asset_id": "fixture-1",
+      "shot_id": "fixture-shot-4",
+      "beat_ids": [
+        "fixture-beat-4"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 8000,
+      "source_out_ms": 11600,
+      "output_in_ms": 10800,
+      "output_out_ms": 14400,
+      "source_audio": "muted"
+    },
+    {
+      "asset_id": "fixture-2",
+      "shot_id": "fixture-shot-5",
+      "beat_ids": [
+        "fixture-beat-5"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 8000,
+      "source_out_ms": 11600,
+      "output_in_ms": 14400,
+      "output_out_ms": 18000,
+      "source_audio": "muted"
+    },
+    {
+      "asset_id": "fixture-3",
+      "shot_id": "fixture-shot-6",
+      "beat_ids": [
+        "fixture-beat-6"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 8000,
+      "source_out_ms": 11600,
+      "output_in_ms": 18000,
+      "output_out_ms": 21600,
+      "source_audio": "muted"
+    },
+    {
+      "asset_id": "fixture-1",
+      "shot_id": "fixture-shot-7",
+      "beat_ids": [
+        "fixture-beat-7"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 16000,
+      "source_out_ms": 19600,
+      "output_in_ms": 21600,
+      "output_out_ms": 25200,
+      "source_audio": "muted"
+    },
+    {
+      "asset_id": "fixture-2",
+      "shot_id": "fixture-shot-8",
+      "beat_ids": [
+        "fixture-beat-8"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 16000,
+      "source_out_ms": 19600,
+      "output_in_ms": 25200,
+      "output_out_ms": 28800,
+      "source_audio": "muted"
+    },
+    {
+      "asset_id": "fixture-3",
+      "shot_id": "fixture-shot-9",
+      "beat_ids": [
+        "fixture-beat-9"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 16000,
+      "source_out_ms": 19600,
+      "output_in_ms": 28800,
+      "output_out_ms": 32400,
+      "source_audio": "muted"
+    },
+    {
+      "asset_id": "fixture-1",
+      "shot_id": "fixture-shot-10",
+      "beat_ids": [
+        "fixture-beat-10"
+      ],
+      "visual_reason": "Synthetic timing fixture; no actual observation or rights assertion.",
+      "source_in_ms": 24000,
+      "source_out_ms": 27600,
+      "output_in_ms": 32400,
+      "output_out_ms": 36000,
+      "source_audio": "muted"
+    }
+  ]
+}

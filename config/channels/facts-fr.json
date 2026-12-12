@@ -1,0 +1,10 @@
+{
+  "id": "facts-fr",
+  "locale": "fr-FR",
+  "direction": "ltr",
+  "narration_style": "Natural standard French understandable across Francophone audiences; idiomatic, accessible and concise.",
+  "voice_style": "Expressive standard French documentary narration, clear diction and natural pace.",
+  "caption_font": "Noto Sans",
+  "caption_max_words": 5,
+  "metadata_style": "French title and description with relevant French hashtags."
+}

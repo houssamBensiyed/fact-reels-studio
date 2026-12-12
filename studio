@@ -1,0 +1,30 @@
+#!/bin/sh
+# Run from any directory; relative job/media paths are relative to the repo.
+set -eu
+cd "$(dirname "$0")"
+if ! command -v docker >/dev/null 2>&1; then
+  echo 'Docker with Compose v2 is required. Install/configure it on the host first.' >&2
+  exit 1
+fi
+export STUDIO_UID="$(id -u)" STUDIO_GID="$(id -g)"
+mkdir -p workspace output inbox .cache/go .cache/build .cache/home .cache/runtime .cache/models
+case "${1:-}" in
+  setup)
+    shift
+    docker compose build "$@" dev studio
+    ;;
+  dev)
+    shift
+    exec docker compose run --rm -T --no-deps dev "$@"
+    ;;
+  rebuild)
+    shift
+    exec docker compose build "$@" studio
+    ;;
+  generate-voice)
+    exec docker compose run --rm -T --no-deps -e GEMINI_API_KEY studio "$@"
+    ;;
+  *)
+    exec docker compose run --rm -T --no-deps studio "$@"
+    ;;
+esac

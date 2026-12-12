@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "target_duration_seconds": [
+    30,
+    45
+  ],
+  "resolution": [
+    1080,
+    1920
+  ],
+  "fps": 30,
+  "preview_resolution": [
+    540,
+    960
+  ],
+  "caption": {
+    "position": "center",
+    "max_words_per_group": 5,
+    "max_lines": 2,
+    "highlight": "yellow"
+  },
+  "voice_provider": "manual",
+  "allow_paid_providers": false,
+  "browser_enabled": false,
+  "require_rights_clearance": true,
+  "auto_publish": false,
+  "limits": {
+    "topics": 3,
+    "search_queries": 12,
+    "candidate_clips": 10,
+    "frames_per_shortlisted_clip": 24,
+    "transient_retries": 2,
+    "parallel_jobs": 1
+  },
+  "require_explicit_language": true,
+  "channel_profiles": "config/channels",
+  "rights_policy": {
+    "allow_reviewed_copyright_exceptions": true,
+    "require_lawful_acquisition": true,
+    "require_specific_human_review_for_exception": true,
+    "automatic_exception_approval": false
+  },
+  "batch": {
+    "max_target_count": 10000,
+    "manual_voice_backlog": 10,
+    "parallel_jobs": 1,
+    "distinct_qc_passed_exports_only": true,
+    "inherit_language": true,
+    "continue_runnable_slots": true
+  },
+  "editing": {
+    "min_clip_ms": 2000,
+    "preferred_min_clip_ms": 3000,
+    "preferred_clip_ms": 3500,
+    "max_clip_ms": 4000,
+    "source_join_tolerance_ms": 250,
+    "prefer_multiple_sources": true
+  }
+}

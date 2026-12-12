@@ -1,0 +1,10 @@
+{
+  "id": "facts-de",
+  "locale": "de-DE",
+  "direction": "ltr",
+  "narration_style": "Natural Standard German (Hochdeutsch), understandable in Germany, Austria and Switzerland. Avoid regional slang and literal translation.",
+  "voice_style": "Lively, natural Standard German documentary narrator; curious, clear consonants, comfortable brisk pace.",
+  "caption_font": "Noto Sans",
+  "caption_max_words": 5,
+  "metadata_style": "Native German title and description; broadly understood terminology and relevant German hashtags."
+}
