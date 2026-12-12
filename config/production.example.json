@@ -1,9 +1,7 @@
 {
-  "schema_version": 1,
-  "language": "ar",
-  "dialect": "conversational Gulf-style Arabic",
+  "schema_version": 2,
   "target_duration_seconds": [
-    25,
+    30,
     45
   ],
   "resolution": [
@@ -24,7 +22,6 @@
   "voice_provider": "manual",
   "allow_paid_providers": false,
   "browser_enabled": false,
-  "require_rights_clearance": true,
   "auto_publish": false,
   "limits": {
     "topics": 3,
@@ -33,5 +30,26 @@
     "frames_per_shortlisted_clip": 24,
     "transient_retries": 2,
     "parallel_jobs": 1
+  },
+  "require_explicit_language": true,
+  "channel_profiles": "config/channels",
+  "footage_policy": {
+    "footage_origins": ["tiktok", "youtube"]
+  },
+  "batch": {
+    "max_target_count": 10000,
+    "manual_voice_backlog": 10,
+    "parallel_jobs": 1,
+    "distinct_qc_passed_exports_only": true,
+    "inherit_language": true,
+    "continue_runnable_slots": true
+  },
+  "editing": {
+    "min_clip_ms": 2000,
+    "preferred_min_clip_ms": 3000,
+    "preferred_clip_ms": 3500,
+    "max_clip_ms": 4000,
+    "source_join_tolerance_ms": 250,
+    "prefer_multiple_sources": true
   }
 }

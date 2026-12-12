@@ -1,0 +1,10 @@
+{
+  "id": "facts-ar",
+  "locale": "ar",
+  "direction": "rtl",
+  "narration_style": "Broadly understandable conversational Arabic, lightly Gulf-style; adapt register if the user specifies another Arabic locale.",
+  "voice_style": "Energetic conversational Arabic documentary narration; clear pronunciation and natural emphasis.",
+  "caption_font": "Noto Sans Arabic",
+  "caption_max_words": 5,
+  "metadata_style": "Arabic title and description with relevant Arabic hashtags."
+}

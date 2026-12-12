@@ -1,0 +1,10 @@
+{
+  "id": "facts-es",
+  "locale": "es-419",
+  "direction": "ltr",
+  "narration_style": "Neutral Latin American Spanish understandable across the Spanish-speaking world; avoid region-specific slang.",
+  "voice_style": "Energetic neutral Latin American Spanish documentary narration with natural emphasis.",
+  "caption_font": "Noto Sans",
+  "caption_max_words": 5,
+  "metadata_style": "Spanish title and description with relevant Spanish hashtags."
+}

@@ -1,0 +1,39 @@
+name: fact-reels-studio
+services:
+  dev:
+    image: fact-reels-studio:dev
+    build:
+      context: .
+      target: dev
+    working_dir: /app
+    user: "${STUDIO_UID:-1000}:${STUDIO_GID:-1000}"
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - .:/app
+      - ./.cache:/cache
+    environment:
+      GOCACHE: /cache/build
+      GOPATH: /cache/go
+      HOME: /cache/home
+      GOTOOLCHAIN: local
+  studio:
+    image: fact-reels-studio:runtime
+    build:
+      context: .
+      target: runtime
+    user: "${STUDIO_UID:-1000}:${STUDIO_GID:-1000}"
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    working_dir: /app
+    volumes:
+      - ./workspace:/app/workspace
+      - ./output:/app/output
+      - ./inbox:/app/inbox:ro
+      - ./examples:/app/examples:ro
+      - ./config:/app/config:ro
+      - ./.cache:/cache
+    environment:
+      XDG_CACHE_HOME: /cache/runtime

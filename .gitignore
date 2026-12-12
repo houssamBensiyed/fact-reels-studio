@@ -4,25 +4,23 @@
 !.env.example
 workspace/
 output/
+inbox/
 .cache/
 .browser-profile/
 browser-profile/
 playwright/.auth/
 *.har
-*.[mM][pP]4
-*.[mM][pP]4.render.json
-.*.[mM][pP]4.render.lock/
-*.[mM][4][vV]
-*.[mM][kK][vV]
-*.[mM][oO][vV]
-*.[wW][eE][bB][mM]
+*.mp4
+*.mkv
+*.mov
+*.webm
 *.wav
 *.mp3
 *.m4a
 *.aac
 *.srt
 *.ass
-# Python / tooling
+# Local tooling (including optional alignment adapters)
 __pycache__/
 *.py[cod]
 .venv/
